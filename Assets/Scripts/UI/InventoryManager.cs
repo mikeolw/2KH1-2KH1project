@@ -8,7 +8,7 @@ using UnityEngine;
 // =====================================================================================
 // 아이템 "정의"(이름/설명/그림)는 여기 없다 - 그건 InvestigatableObject 쪽 Inspector 필드에
 // 이미 들어있고, 여기서는 오직 "어떤 itemId를 획득했는가"만 문자열 집합으로 들고 있는다.
-// 수첩(notePanel) 안의 각 아이템 슬롯(InventorySlotUI)이 이 매니저를 보고 "내 itemId가
+// 가방 화면의 각 아이템 슬롯(InventorySlotUI)이 이 매니저를 보고 "내 itemId가
 // 집합에 있으면 보이기, 없으면 숨기기"를 스스로 판단한다.
 //
 // ===== 세이브 연동에 대해 =====
@@ -45,23 +45,36 @@ public class InventoryManager : MonoBehaviour
 
         itemId = itemId.Trim();
 
+        // ===== 가방에 안 넣는 자료는 여기서 막는다 (ItemData.csv의 NotInBag 칸) =====
+        // 그 자리에서 펼쳐 보기만 하고 들고 오지는 않는 서류다(예: 경찰서의 유류품 목록).
+        // 예전에는 조사 오브젝트를 누르는 길목(InvestigationController.Inspect)에서만
+        // 걸러냈다. 그러다 보니 다른 길로 들어오면 그대로 가방에 들어갔다:
+        //   - 대사 CSV의 Item 칸 (DialogueSystem)
+        //   - 조사 중 선택지의 ItemId (InvestigationTalkChoices.csv)
+        // 들어오는 문이 여러 개이니 문마다 막지 않고, 가방 입구인 여기 한 곳에서 막는다.
+        if (IsNotInBag(itemId)) return;
+
         if (acquiredItemIds.Add(itemId))
         {
             // mg_passed_화면ID, af_used_화면ID 같은 "내부 기록용 가짜 아이템"은 ItemData.csv에
             // 없고 가방에 슬롯도 생기지 않는다(ToastNotificationManager.OnItemAdded 주석 참고).
             // 그런데도 NEW 숫자를 올리면, 퀵바 가방에 1이 뜨는데 열어보면 새 게 없는
             // 상태가 된다. 등록된 아이템일 때만 센다.
-            if (ItemDatabase.Get(itemId) != null)
+            //
+            // ItemData.csv에서 HideInBag=TRUE로 적어둔 자료도 마찬가지다. 얻은 것으로는
+            // 치지만 가방에 칸이 안 생기므로, 알림과 NEW 표시를 띄우면 "뭔가 얻었다는데
+            // 가방에 없다"가 된다. 그래서 조용히 기록만 한다.
+            // (지금 그 칸을 쓰는 줄은 없다 - ItemDatabase.cs 윗부분의 HideInBag 설명 참고)
+            var known = ItemDatabase.Get(itemId);
+            bool hidden = known != null && known.hideInBag;
+
+            if (known != null && !hidden)
             {
                 NewContentTracker.Add(NewContentTracker.Kind.Item, itemId);   // 가방 NEW 표시 / 퀵바 숫자
             }
 
-            // 아이템 획득 알림(토스트)이 관련 메모 알림보다 먼저 뜨도록, 수첩 연동보다 먼저 발생시킨다.
-            OnItemAdded?.Invoke(itemId);
-
-            // 아이템을 새로 얻었을 때 조사기록(수첩)에도 관련 메모가 있으면 함께 추가한다.
-            // NoteEntries.csv에서 TriggerType=Item, TriggerKey=이 itemId인 줄을 찾는다.
-            if (NoteManager.Instance != null) NoteManager.Instance.OnItemAcquired(itemId);
+            // 아이템 획득 알림(토스트).
+            if (!hidden) OnItemAdded?.Invoke(itemId);
 
             OnInventoryChanged?.Invoke();
         }
@@ -69,6 +82,14 @@ public class InventoryManager : MonoBehaviour
 
     // InventorySlotUI가 자기 슬롯을 보여줄지 말지 판단할 때 쓴다.
     public bool HasItem(string itemId) => acquiredItemIds.Contains(itemId);
+
+    // ItemData.csv에서 NotInBag=TRUE로 적어둔 자료인가.
+    // 표에 없는 이름(mg_passed_화면ID 같은 내부 기록용 가짜 아이템)은 false - 지금까지와 같다.
+    private static bool IsNotInBag(string itemId)
+    {
+        var info = ItemDatabase.Get(itemId);
+        return info != null && info.notInBag;
+    }
 
     // =================================================================================
     // 아이템 조합 (예: SD카드 + 카메라 -> 사진이 들어있는 카메라)
@@ -113,10 +134,9 @@ public class InventoryManager : MonoBehaviour
         if (rule.consumeA) { acquiredItemIds.Remove(rule.itemA); NewContentTracker.Forget(NewContentTracker.Kind.Item, rule.itemA); }
         if (rule.consumeB) { acquiredItemIds.Remove(rule.itemB); NewContentTracker.Forget(NewContentTracker.Kind.Item, rule.itemB); }
 
-        // 결과 아이템 획득. AddItem을 거치므로 수첩 메모도 자동으로 연동된다.
+        // 결과 아이템 획득.
         acquiredItemIds.Add(rule.resultItem);
         NewContentTracker.Add(NewContentTracker.Kind.Item, rule.resultItem);
-        if (NoteManager.Instance != null) NoteManager.Instance.OnItemAcquired(rule.resultItem);
 
         LastCombinationMessage = string.IsNullOrEmpty(rule.resultMessage)
             ? $"{ItemDatabase.GetDisplayName(rule.itemA)}와(과) {ItemDatabase.GetDisplayName(rule.itemB)}를 합쳤다."
@@ -147,7 +167,11 @@ public class InventoryManager : MonoBehaviour
         {
             foreach (string id in itemIds)
             {
-                if (!string.IsNullOrWhiteSpace(id)) acquiredItemIds.Add(id.Trim());
+                if (string.IsNullOrWhiteSpace(id)) continue;
+                // 예전 세이브에는 지금 NotInBag으로 바뀐 자료가 이미 담겨 있을 수 있다.
+                // 불러올 때 걸러내야 옛 세이브로 이어 해도 가방에서 사라진다.
+                if (IsNotInBag(id.Trim())) continue;
+                acquiredItemIds.Add(id.Trim());
             }
         }
         OnInventoryChanged?.Invoke();

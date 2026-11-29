@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -23,7 +23,9 @@ public class DialogueSystem : MonoBehaviour
     [Tooltip("스킵(강제, 안 읽은 대사도 전부) 토글 버튼.")]
     public Button skipForceButton;
     [Tooltip("위 세 버튼이 켜짐 상태일 때 입힐 색.")]
-    public Color toggleActiveColor = new Color(1f, 0.86f, 0.45f);
+    // 예전 기본값은 금색(1, 0.86, 0.45)이었다. 검정 테마에 맞춰 같은 밝기의 회색으로 바꿨다.
+    // 씬에 이 값을 따로 저장해 둔 곳은 없어서(확인했다) 이 기본값이 그대로 쓰인다.
+    public Color toggleActiveColor = new Color(0.86f, 0.86f, 0.86f);
     [Tooltip("위 세 버튼이 꺼짐 상태일 때 입힐 색.")]
     public Color toggleInactiveColor = Color.white;
 
@@ -40,6 +42,14 @@ public class DialogueSystem : MonoBehaviour
 
     [Header("프로토타입 테스트용 대사 데이터")]
     public DialogueData currentDialogue;
+
+    // ===== 특정 챕터만 바로 열어 보고 싶을 때 (에디터 전용) =====
+    // 비워 두면 평소대로 scenario_01부터 시작한다. 여기에 CSV 이름을 적으면 "새 게임"이
+    // 그 대본부터 시작한다 - 아직 앞 챕터와 이어지지 않은 대본(예: 목업 scenario_04)을
+    // 확인할 때 쓴다.
+    // 빌드에는 들어가지 않는다(#if UNITY_EDITOR). 실수로 적어 둔 채 빌드해도 안전하다.
+    [Header("테스트용: 새 게임을 이 대본부터 시작 (에디터에서만, 비우면 scenario_01)")]
+    public string testStartScenarioCsv = "";
     private int lineIndex = 0;
 
     // 조사 줄의 세이브포인트 창을 이미 보여준(또는 불러오기로 건너뛰어야 하는) 줄 번호. 같은 줄에서 창이 두 번 뜨는 것을 막는다.
@@ -281,12 +291,13 @@ public class DialogueSystem : MonoBehaviour
     private const float SentenceLineSpacing = 40f;  // 대사 줄 간격 (TMP em/100 단위, Figma의 줄 높이 160%에 맞춤)
     private const float SpeakerAccentGap = 22f;     // 이름 앞 마름모 표시 자리
 
-    // ----- 대화창 색 (Figma DialogueBox 디자인 값, 청회색 테마) -----
-    private static readonly Color SpeakerNameColor = new Color32(0xC9, 0xD5, 0xE0, 0xFF);
-    private static readonly Color SentenceColor = new Color32(0xE4, 0xEA, 0xEF, 0xFF);
-    private static readonly Color ControlIdleColor = new Color32(0x66, 0x77, 0x87, 0xFF);
-    private static readonly Color ControlActiveColor = new Color32(0xD9, 0xE3, 0xEB, 0xFF);
-    private static readonly Color DialogueAccentColor = new Color32(0x8F, 0xA4, 0xB7, 0xFF);
+    // ----- 대화창 색 (Figma DialogueBox 디자인 값에서 색기를 뺀 검정 테마) -----
+    // UITheme의 Label / Title / (흐린 글자) / Active / Accent 와 같은 회색 단계다.
+    private static readonly Color SpeakerNameColor = new Color32(0xD3, 0xD3, 0xD3, 0xFF);
+    private static readonly Color SentenceColor = new Color32(0xE9, 0xE9, 0xE9, 0xFF);
+    private static readonly Color ControlIdleColor = new Color32(0x75, 0x75, 0x75, 0xFF);
+    private static readonly Color ControlActiveColor = new Color32(0xE1, 0xE1, 0xE1, 0xFF);
+    private static readonly Color DialogueAccentColor = new Color32(0xA1, 0xA1, 0xA1, 0xFF);
 
     private void StyleDialogueBox()
     {
@@ -348,8 +359,9 @@ public class DialogueSystem : MonoBehaviour
 
             speakerText.fontStyle = TMPro.FontStyles.Bold;
             speakerText.fontSize = SpeakerFontSize;
-            // 그림이 있으면 옅은 청회색, 없으면 옅은 금색 - 대사와 구분되게
-            speakerText.color = dialogueArt != null ? SpeakerNameColor : new Color(1f, 0.86f, 0.45f);
+            // 그림이 있으면 옅은 회색, 없으면 한 단계 어두운 회색 - 대사와 구분되게
+            // (예전엔 그림이 없을 때 금색이었다. 검정 테마에 맞춰 같은 밝기의 회색으로 바꿨다)
+            speakerText.color = dialogueArt != null ? SpeakerNameColor : new Color(0.86f, 0.86f, 0.86f);
             if (dialogueArt != null)
             {
                 speakerText.characterSpacing = 4f;
@@ -393,7 +405,7 @@ public class DialogueSystem : MonoBehaviour
 
             sentenceText.fontSize = SentenceFontSize;
             sentenceText.alignment = TMPro.TextAlignmentOptions.TopLeft;
-            sentenceText.color = dialogueArt != null ? SentenceColor : new Color(0.96f, 0.96f, 0.94f);
+            sentenceText.color = dialogueArt != null ? SentenceColor : new Color(0.959f, 0.959f, 0.959f);
             sentenceText.margin = Vector4.zero;   // 여백은 위 offset으로 이미 줬다
             // 한글은 줄을 조금 띄워야 읽기 편하다. 그림 대화창은 Figma 디자인처럼 더 넉넉하게.
             sentenceText.lineSpacing = dialogueArt != null ? SentenceLineSpacing : 14f;
@@ -635,9 +647,23 @@ public class DialogueSystem : MonoBehaviour
         continueIndicator.text = "▼";
         continueIndicator.fontSize = 22;
         continueIndicator.alignment = TMPro.TextAlignmentOptions.Center;
-        continueIndicator.color = dialogueArt != null ? DialogueAccentColor : new Color(1f, 0.86f, 0.45f, 0.9f);
+        continueIndicator.color = dialogueArt != null ? DialogueAccentColor : new Color(0.86f, 0.86f, 0.86f, 0.9f);
         continueIndicator.raycastTarget = false;
         continueIndicator.gameObject.SetActive(false);
+
+        // ===== ▼만 대화창 투명도에서 빼낸다 =====
+        // ▼는 대화창 안에 들어 있어서, 대화창을 투명하게 만들면(RefreshDialogueVisibility)
+        // 같이 사라진다. 그런데 화자도 대사도 없는 "그림만 보여주는 줄"에서는 대화창은 감추고
+        // ▼만은 남겨야 한다 - 그러지 않으면 화면에 아무 표시가 없어서 플레이어가 "눌러야
+        // 넘어간다"는 것을 알 수 없다.
+        //
+        // CanvasGroup.ignoreParentGroups가 정확히 이 용도다. 켜 두면 부모(대화창)의 투명도를
+        // 무시하고 이 아래 글자만 따로 조절된다. 실제 값은 Update_ContinueIndicator가 매 프레임
+        // 정한다 (↓키로 숨겼거나 자료 뷰어가 가린 동안에는 ▼도 같이 숨어야 하므로).
+        indicatorGroup = go.AddComponent<CanvasGroup>();
+        indicatorGroup.ignoreParentGroups = true;
+        indicatorGroup.blocksRaycasts = false;
+        indicatorGroup.interactable = false;
     }
 
     // 대화창 왼쪽 아래에 AUTO/SKIP 버튼 3개를 만든다. ContinueIndicator(▼)와 마찬가지로
@@ -735,6 +761,10 @@ public class DialogueSystem : MonoBehaviour
     // (SetActive는 값이 같아도 내부적으로 계층을 훑는 비용이 있어서, 상태가 바뀔 때만 부른다)
     private bool continueIndicatorShown;
 
+    // ▼만의 투명도를 따로 쥐는 CanvasGroup (ignoreParentGroups = true).
+    // 대화창을 감춘 줄에서도 ▼만 남기기 위한 것 - CreateContinueIndicator 주석 참고.
+    private CanvasGroup indicatorGroup;
+
     private void Update_ContinueIndicator()
     {
         if (continueIndicator == null) return;
@@ -749,6 +779,21 @@ public class DialogueSystem : MonoBehaviour
 
         if (!show) return;
 
+        // ===== ▼의 투명도 =====
+        // ▼는 부모(대화창)의 투명도를 무시하므로(CreateContinueIndicator의 ignoreParentGroups)
+        // 여기서 직접 정해 줘야 한다.
+        //   · 그림만 보여주는 줄  -> 대화창은 투명해도 ▼만 남긴다 (눌러야 넘어가는 줄이므로)
+        //   · 그 밖의 경우        -> 대화창과 똑같은 투명도를 따라간다.
+        //     ↓키로 숨겼거나 자료 뷰어가 가린 동안 ▼만 둥둥 떠 보이지 않고, 조사 직후
+        //     대화창이 서서히 나타나는 연출(FadeInAfterInvestigation)에서도 같이 나타난다.
+        if (indicatorGroup != null)
+        {
+            indicatorGroup.alpha =
+                dialoguePictureOnly && !dialogueHidden && !dialogueCoveredByViewer
+                    ? 1f
+                    : (dialogueCanvasGroup != null ? dialogueCanvasGroup.alpha : 1f);
+        }
+
         // 0.6초 주기로 부드럽게 깜빡인다.
         float a = 0.35f + 0.55f * Mathf.Abs(Mathf.Sin(Time.time * Mathf.PI / 0.6f));
         var c = continueIndicator.color;
@@ -762,7 +807,7 @@ public class DialogueSystem : MonoBehaviour
         if (fadeCanvasGroup != null)
             ModalStack.MarkNotWindow(fadeCanvasGroup.gameObject, "장면 전환 암전 판.");
 
-        // 선택지 버튼 모양 (청회색 테마) - 대본/조사/추리 선택지 모두 이 패널을 같이 쓴다 (ChoicePanelStyle.cs 참고)
+        // 선택지 버튼 모양 (검정 테마) - 대본/조사/추리 선택지 모두 이 패널을 같이 쓴다 (ChoicePanelStyle.cs 참고)
         ChoicePanelStyle.Attach(choicePanel, choiceContainer, dialoguePanel);
 
         // 말풍선 대사 (SpeechBubble.cs) - 화면에 서 있는 인물의 대사는 그 인물 옆 말풍선으로 보여준다.
@@ -802,11 +847,19 @@ public class DialogueSystem : MonoBehaviour
         {
             // 새 게임: 이전 플레이의 흔적(가방, 조사기록, 엔딩 상태)을 깨끗이 비운다.
             if (InventoryManager.Instance != null) InventoryManager.Instance.ClearAll();
-            if (NoteManager.Instance != null) NoteManager.Instance.RestoreEntries(null);
             if (SavePointManager.Instance != null) SavePointManager.Instance.ResetForNewGame();
             if (GameFlowManager.Instance != null) GameFlowManager.Instance.ResetForNewGame();
 
-            LoadDialogueFromCSV("scenario_01");
+            string startCsv = "scenario_01";
+#if UNITY_EDITOR
+            if (!string.IsNullOrWhiteSpace(testStartScenarioCsv))
+            {
+                startCsv = testStartScenarioCsv.Trim();
+                Debug.LogWarning($"[DialogueSystem] 테스트용 시작 대본이 '{startCsv}'로 지정되어 있습니다. " +
+                                 "평소대로 처음부터 하려면 인스펙터의 testStartScenarioCsv를 비우세요.");
+            }
+#endif
+            LoadDialogueFromCSV(startCsv);
         }
 
         // 씬이 새로 시작될 때마다 AUTO 버튼 색을 지금 설정값에 맞춰둔다.
@@ -1031,6 +1084,32 @@ public class DialogueSystem : MonoBehaviour
                 return;
             }
 
+            // ===== 미니게임 4: 리듬(OSU 방식 - 줄어드는 원이 겹칠 때 누르기) =====
+            // 이 행에 MinigameNotes(노드 개수)가 적혀 있으면 스텁 대신 리듬 미니게임을 띄운다
+            // (RhythmMinigameController.cs 참고). #04에서 아이가 숨어 있는 이불장을 여는
+            // 장면에서 쓴다. 박자를 놓치면 이 행의 TargetEnding으로 바로 갈라진다.
+            if (line.minigameNoteCount > 0)
+            {
+                if (RhythmMinigameController.Instance == null)
+                {
+                    Debug.LogWarning("[DialogueSystem] RhythmMinigameController가 없어 리듬 미니게임을 건너뜁니다.");
+                    ShowNextSentence();
+                    return;
+                }
+
+                RhythmMinigameController.Instance.StartGame(
+                    line.minigameNoteCount,
+                    onSuccessCallback: () => ShowNextSentence(),
+                    onFailCallback: () => GameFlowManager.Instance.TriggerEnding(line.minigameFailEnding)
+                );
+
+                // 위에서 대화창을 켜 뒀으므로, 미니게임이 실제로 떠 있으면 다시 끈다
+                // (안 끄면 직전 대사가 미니게임 뒤에 그대로 남는다 - 키패드와 같은 이유).
+                if (RhythmMinigameController.Instance.IsActive && dialoguePanel != null)
+                    dialoguePanel.SetActive(false);
+                return;
+            }
+
             // 미니게임 담당이 씬에 없으면(팀원이 아직 만들지 않은 구간 등) 게임이 멈추는
             // 대신 그냥 다음 대사로 넘어간다. 조사/추리 쪽과 같은 방침이다.
             if (MinigameController.Instance == null)
@@ -1220,6 +1299,15 @@ public class DialogueSystem : MonoBehaviour
             // "fade"라고 적으면 이전 배경이 녹아 사라지며 새 배경이 드러난다.
             if (instant) StageController.Instance.ApplyBackground(line.backgroundName);
             else StageController.Instance.ApplyBackground(line.backgroundName, line.transition, line.transitionTime);
+
+            // ===== 종이질감 연출 =====
+            // 여기(배경 적용 뒤, 스탠딩 적용 전)에서 부르는 데에는 이유가 둘 있다:
+            //   1) 배경 선화는 "지금 배경 이름"을 보고 고르므로 ApplyBackground 뒤여야 한다.
+            //   2) 어느 선화 벌에서 그림을 찾을지를 먼저 정해 놔야, 바로 아래 ApplyStandings가
+            //      처음부터 올바른 폴더에서 그림을 불러온다 (안 그러면 평소 그림으로 한 번
+            //      떴다가 선화로 바뀌면서 깜빡인다).
+            PaperEffectController.Apply(line.paperMode, line.paperBackground);
+
             // 소품은 스탠딩보다 먼저 올린다(배경 → 소품 → 스탠딩 순서로 겹쳐 보이게).
             StageController.Instance.ApplyProps(line.propNames);
             StageController.Instance.ApplyStandings(line.standingNames);
@@ -1246,14 +1334,15 @@ public class DialogueSystem : MonoBehaviour
         float t = 0f;
         while (t < UiFadeInDuration)
         {
-            if (dialogueHidden) break;
             float a = t / UiFadeInDuration;
-            dialogueCanvasGroup.alpha = a;
+            // 대화창은 "보여야 하는 상태"일 때만 밝힌다. 그림만 보여주는 줄이거나(화자·대사
+            // 없음) 플레이어가 ↓키로 숨겨 둔 상태면 퀵바만 나타나고 대화창은 투명하게 둔다.
+            if (DialogueShouldBeVisible) dialogueCanvasGroup.alpha = a;
             if (quickBarCanvasGroup != null) quickBarCanvasGroup.alpha = a;
             t += Time.deltaTime;
             yield return null;
         }
-        if (!dialogueHidden) dialogueCanvasGroup.alpha = 1f;
+        RefreshDialogueVisibility();
         if (quickBarCanvasGroup != null) quickBarCanvasGroup.alpha = 1f;
     }
 
@@ -1326,6 +1415,12 @@ public class DialogueSystem : MonoBehaviour
 
         SetSpeakerName(line.lineType == LineType.Narration ? "" : line.speaker);
 
+        // ===== 0) 화자도 대사도 없는 줄이면 대화창을 감춘다 (그림만 보여준다) =====
+        // 실제로 투명하게 만드는 것은 이 함수 끝의 RefreshDialogueVisibility다. 여기서
+        // 미리 정해 두는 이유: 아래 StartTyping이 긴 독백 화면을 켜고 끄면서 어두운 판을
+        // 손대는데, 그때 이미 "이 줄은 감출 줄"이라는 것을 알고 있어야 판이 깜빡이지 않는다.
+        dialoguePictureOnly = IsPictureOnlyLine(line);
+
         // ===== 1) 배경 / 캐릭터 스탠딩 갱신 + 2) 사운드 =====
         // (조사 직후 암전에서는 ShowLineWithFade가 검은 화면 동안 미리 적용해 둔다 - 같은 값이면
         //  다시 손대지 않으므로 여기서 한 번 더 불려도 깜빡이지 않는다)
@@ -1338,22 +1433,6 @@ public class DialogueSystem : MonoBehaviour
         if (!string.IsNullOrWhiteSpace(line.acquireItemName) && InventoryManager.Instance != null)
         {
             InventoryManager.Instance.AddItem(line.acquireItemName.Trim());
-        }
-
-        // ===== 3-1) 조사기록 실시간 갱신 전환 (#07 구간) =====
-        // off면 이후 조사 내용이 수첩에 즉시 올라가지 않고 보류함에 쌓이고,
-        // on이면 보류해둔 것을 한꺼번에 수첩에 반영한다.
-        if (!string.IsNullOrWhiteSpace(line.noteRealtime) && NoteManager.Instance != null)
-        {
-            string mode = line.noteRealtime.Trim().ToLowerInvariant();
-            if (mode == "off")
-            {
-                NoteManager.Instance.SetRealtimeUpdate(false);
-            }
-            else if (mode == "on")
-            {
-                NoteManager.Instance.FlushDeferredEntries();
-            }
         }
 
         // ===== 4) 세이브포인트 =====
@@ -1387,6 +1466,11 @@ public class DialogueSystem : MonoBehaviour
         // (StartTyping은 조사 대사에서도 불리므로, 여기서 표시하지 않은 줄은 항상 아래 대화창으로 나온다)
         bubbleLineForNextTyping = CanUseSpeechBubble(line) ? line : null;
         StartTyping(line.sentence, line.isLongMonologue, line.longMonologueNewPage);
+
+        // ===== 6) 대화창을 보일지 말지 최종 결정 =====
+        // StartTyping이 긴 독백 화면(longMonologueLayout)을 정한 뒤라야 어두운 판까지
+        // 한 번에 맞출 수 있어서 맨 끝에서 부른다.
+        RefreshDialogueVisibility();
     }
 
     // ---------------------------------------------------------------------------------
@@ -1524,7 +1608,12 @@ public class DialogueSystem : MonoBehaviour
         float insetBottom = on || dialogueArt == null ? 60f : DialogueTextBottomInset;
         textRect.offsetMin = new Vector2(insetLeft, insetBottom);
         textRect.offsetMax = new Vector2(-insetRight, -topInset);
-        sentenceText.fontSize = on ? LongSentenceFontSize : SentenceFontSize;
+        // 글씨 크기는 반드시 FontManager를 거쳐 바꾼다.
+        // 예전에는 여기서 sentenceText.fontSize에 설계값(28)을 직접 써 넣었는데, 그러면
+        // FontManager가 맞춰 둔 "도트 글꼴 16배수 맞춤"이 통째로
+        // 날아갔다. 이 함수는 큰 화면으로 들어가고 나올 때만 불리기 때문에, 긴 독백이
+        // 한 번 나온 뒤로는 대사 글씨 크기가 어긋난 채 계속 남아 있었다.
+        FontManager.SetBaselineSize(sentenceText, on ? LongSentenceFontSize : SentenceFontSize);
 
         if (bg != null)
         {
@@ -1701,7 +1790,8 @@ public class DialogueSystem : MonoBehaviour
         // 오브젝트와 "조사 그만하기"가 그대로 남아 있는데 대화창만 저 앞으로 가버리는 상태.
         //
         // 대화창을 숨겨둔 동안(아래 화살표)도 예약하지 않는다 - 다시 보이게 할 때 예약한다.
-        if (skipMode == SkipMode.None && !IsInvestigationActive() && !dialogueHidden &&
+        // 엔딩 안내 줄에서는 예약하지 않는다 - 자동 진행이 그대로 타이틀로 넘겨 버린다.
+        if (skipMode == SkipMode.None && !IsInvestigationActive() && !dialogueHidden && !endingNoticeLine &&
             SettingsManager.Instance != null && SettingsManager.Instance.Current.autoAdvance)
         {
             StopAutoAdvanceRoutine();
@@ -1940,6 +2030,12 @@ public class DialogueSystem : MonoBehaviour
         SetInvestigationTextBoxStyle(true, !string.IsNullOrEmpty(speaker));
         SetSpeakerName(speaker);
 
+        // 조사 대사는 DisplayLine을 거치지 않는다. 바로 앞의 본편 줄이 "그림만 보여주는 줄"
+        // 이었으면 그 표식이 그대로 남아 있어서, 조사 대사를 띄워도 대화창이 투명한 채로
+        // 글자가 안 보인다. 조사 대사는 반드시 보여야 하므로 여기서 표식을 내린다.
+        dialoguePictureOnly = false;
+        RefreshDialogueVisibility();
+
         // 조사 대사도 일반 대사와 똑같이 쪽 나누기 + 타이핑을 적용한다.
         // (조사 설명은 긴 문장이 많아서 쪽 나누기가 특히 중요하다)
         StartTyping(sentence, longMonologue, newLongScreen, true);
@@ -2008,6 +2104,86 @@ public class DialogueSystem : MonoBehaviour
         // else: 같은 클립이 이미 재생 중 -> 그대로 둔다 (재시작하지 않음)
     }
 
+    // ---------------------------------------------------------------------------------
+    // 엔딩 안내 (엔딩 대본이 끝났을 때)
+    // ---------------------------------------------------------------------------------
+    // ===== 예전에는 어땠나 =====
+    // 엔딩 대본을 다 보면 EndingCardUI가 화면 전체를 검게 덮는 전용 창을 띄우고, 그 위에
+    // 엔딩 이름과 [타이틀로] 버튼을 그렸다.
+    //
+    // ===== 지금은 =====
+    // 전용 창을 만들지 않는다. 엔딩 안내도 평소 지문과 똑같이 아래 대화창에 두 줄로 띄운다.
+    //
+    //      트루엔딩 : "내가 해야만 하는 일"
+    //      [The End]
+    //
+    // 지문(Narration)으로 넣기 때문에 말풍선 조건(CanUseSpeechBubble)에 걸리지 않고 반드시
+    // 대화창에 나온다. 이 줄을 한 번 더 넘기면 줄이 떨어져 ShowChoices()가 다시 불리고,
+    // GameFlowManager.FinishEnding()이 그때 타이틀로 돌아간다.
+    //
+    // ===== 왜 "대본에 한 줄을 덧붙이는" 방식인가 =====
+    // 글자를 대화창에 직접 꽂아 넣으면 타이핑·▼ 표시·쪽 넘김·대사 기록을 전부 따로 흉내
+    // 내야 한다. 지금 대본(currentDialogue)은 CSV를 읽어 런타임에 만든 사본이라 마음껏
+    // 고칠 수 있으므로, 마지막에 지문 한 줄을 덧붙이고 평소 흐름으로 보여준다.
+    private bool endingNoticeLine;   // 지금 보이는 줄이 엔딩 안내인가 (자동 진행을 막는다)
+
+    public bool AppendEndingNotice(string text)
+    {
+        if (currentDialogue == null || currentDialogue.lines == null || string.IsNullOrEmpty(text)) return false;
+
+        // 스킵/자동 진행이 돌고 있으면 안내가 그대로 지나쳐 버린다. 여기서 끊는다.
+        SetSkipMode(SkipMode.None);
+        StopAutoAdvanceRoutine();
+
+        // 엔딩 대본 끝에 [END] 선택지가 남아 있던 옛 대본이면 그 패널이 떠 있을 수 있다.
+        ChoicePanelStyle.FadeOut(choicePanel);
+
+        // 큰 독백 화면이 켜져 있었으면 되돌리고, 플레이어가 ↓로 숨겨 둔 대화창도 다시 띄운다.
+        SetLongMonologueLayout(false);
+        dialogueHidden = false;
+        ShowDialoguePanel();
+        RefreshDialogueVisibility();
+
+        // 선택지나 "다음 대본으로"가 남아 있으면 안내 뒤에 엉뚱한 곳으로 이어진다. 비운다.
+        currentDialogue.choices = null;
+        currentDialogue.autoNextScenarioCsv = "";
+
+        // ===== 화면은 엔딩 마지막 줄 그대로 둔다 =====
+        // 새로 만든 줄은 배경·소품·인물·소리 칸이 전부 비어 있다. 배경/소품/인물은 빈 칸이면
+        // "이전 상태 유지"라 괜찮지만, 아래 둘은 빈 칸이 "없음"으로 처리되어 화면이 변한다.
+        //   - paperMode : 기본값이 Off라 종이질감 연출이 꺼진다. 그 연출을 쓰는 엔딩은
+        //                 배경이 투명한 선화여서, 종이가 사라지면 그림이 통째로 안 보인다.
+        //   - bgmToPlay : null이면 ApplyLineAudio가 재생 중인 BGM을 멈춘다.
+        // 그래서 마지막 줄의 값을 그대로 물려받는다 (같은 값이면 다시 손대지 않는다).
+        var last = currentDialogue.lines.Count > 0
+            ? currentDialogue.lines[currentDialogue.lines.Count - 1]
+            : null;
+
+        var notice = new DialogueLine
+        {
+            lineType = LineType.Narration,
+            speaker = "",
+            sentence = text,
+        };
+        if (last != null)
+        {
+            notice.sceneId = last.sceneId;
+            notice.backgroundName = last.backgroundName;
+            notice.propNames = last.propNames;
+            notice.standingNames = last.standingNames;
+            notice.paperMode = last.paperMode;
+            notice.paperBackground = last.paperBackground;
+            notice.bgmToPlay = last.bgmToPlay;
+            notice.sfxToPlay = last.sfxToPlay;
+        }
+        currentDialogue.lines.Add(notice);
+
+        endingNoticeLine = true;
+        lineIndex = currentDialogue.lines.Count - 1;
+        ShowNextSentence();
+        return true;
+    }
+
     private void ShowChoices()
     {
         if (currentDialogue.choices == null || currentDialogue.choices.Count == 0)
@@ -2020,7 +2196,8 @@ public class DialogueSystem : MonoBehaviour
                 return;
             }
 
-            // 엔딩 대본의 마지막 줄까지 다 봤다: 따로 [END] 선택지 없이 곧바로 엔딩 카드로 간다.
+            // 엔딩 대본의 마지막 줄까지 다 봤다: 따로 [END] 선택지 없이 곧바로 엔딩 마무리로 간다.
+            // (엔딩 안내 두 줄을 대화창에 띄우고, 그걸 한 번 더 넘기면 타이틀로 돌아간다)
             if (GameFlowManager.Instance != null && GameFlowManager.Instance.IsInEnding)
             {
                 GameFlowManager.Instance.FinishEnding();
@@ -2185,6 +2362,7 @@ public class DialogueSystem : MonoBehaviour
         if (choicePanel != null && choicePanel.activeSelf) return true;   // 선택지 모양을 못 입혔을 때를 대비
         if (MinigameController.Instance != null && MinigameController.Instance.IsActive) return true;
         if (KeypadMinigameController.Instance != null && KeypadMinigameController.Instance.IsActive) return true;
+        if (RhythmMinigameController.Instance != null && RhythmMinigameController.Instance.IsActive) return true;
         if (DeductionController.Instance != null && DeductionController.Instance.IsActive) return true;
         return false;
     }
@@ -2236,6 +2414,10 @@ public class DialogueSystem : MonoBehaviour
     {
         if (speechBubble == null || line == null || line.isLongMonologue || IsInvestigationActive()) return false;
         if (line.lineType != LineType.NormalDialogue && line.lineType != LineType.Narration) return false;
+
+        // 화자도 대사도 없는 줄은 그림만 보여준다. 아래 BubbleLayout 표에 Bubble로 적혀 있어도
+        // 말풍선을 띄우지 않는다 - 글자 없는 빈 말풍선이 그림 위에 떠 버리기 때문이다.
+        if (IsPictureOnlyLine(line)) return false;
 
         switch (BubbleLayout.GetMode(currentScenarioCsv, currentShownIndex, line.sentence))
         {
@@ -2399,6 +2581,69 @@ public class DialogueSystem : MonoBehaviour
     }
     private CanvasGroup dialogueCanvasGroup;
 
+    // ===================================================================================
+    // 대화창을 보일지 말지 - 이유가 세 가지라 한 곳에서 모아 판단한다
+    // ===================================================================================
+    // 대화창을 감춰야 하는 이유가 셋이고, 서로 아무 때나 겹친다:
+    //   1) dialogueHidden         : 플레이어가 ↓키로 직접 숨겼다 (그림을 보려고)
+    //   2) dialogueCoveredByViewer: 자료 뷰어(서류/사진)가 열려 대화창을 가린다
+    //   3) dialoguePictureOnly    : 화자도 대사도 없는 줄이라 그림만 보여준다 (아래 IsPictureOnlyLine)
+    //
+    // 예전에는 1)과 2)가 각자 dialogueCanvasGroup.alpha에 직접 값을 써서, 겹치면 나중에
+    // 쓴 쪽이 이겼다. (예: 자료 뷰어를 닫는 순간 ↓키로 숨겨 둔 상태가 풀려 대화창이 튀어나온다)
+    // 그래서 상태는 아래 세 bool에만 적고, 실제 alpha는 RefreshDialogueVisibility 한 곳에서만 쓴다.
+    // 새로운 "감출 이유"가 생기면 bool을 하나 더 두고 아래 식에 && 로 끼우면 된다.
+
+    // 자료 뷰어가 가리고 있는가 (SetCoveredByViewer).
+    private bool dialogueCoveredByViewer;
+
+    // 지금 줄이 "그림만 보여주는 줄"인가 (DisplayLine에서 정한다).
+    private bool dialoguePictureOnly;
+
+    // 지금 대화창이 보여야 하는 상태인가. 투명도를 쓰는 쪽(암전 복귀 연출 등)도 이 값을 본다.
+    private bool DialogueShouldBeVisible =>
+        !dialogueHidden && !dialogueCoveredByViewer && !dialoguePictureOnly;
+
+    private void RefreshDialogueVisibility()
+    {
+        if (dialoguePanel == null) return;
+        if (dialogueCanvasGroup == null)
+        {
+            dialogueCanvasGroup = dialoguePanel.GetComponent<CanvasGroup>();
+            if (dialogueCanvasGroup == null) dialogueCanvasGroup = dialoguePanel.AddComponent<CanvasGroup>();
+        }
+
+        bool visible = DialogueShouldBeVisible;
+        dialogueCanvasGroup.alpha = visible ? 1f : 0f;
+        // 감춘 동안 AUTO/SKIP 버튼이나 ▼ 자리가 눌리지 않게 한다.
+        // (대사 넘기기는 Update()가 Input으로 직접 보기 때문에 이것과 무관하게 그대로 된다 -
+        //  그림만 보이는 줄에서도 클릭/스페이스로 다음 줄로 넘어간다)
+        dialogueCanvasGroup.blocksRaycasts = visible;
+
+        // 긴 독백의 어두운 판도 대화창과 같이 보이고 같이 숨는다.
+        if (longMonologueDim != null)
+        {
+            bool dim = visible && longMonologueLayout && dialoguePanel.activeInHierarchy;
+            if (longMonologueDim.activeSelf != dim) longMonologueDim.SetActive(dim);
+        }
+    }
+
+    // ===== 화자도 대사도 없는 줄인가 =====
+    // 장면만 바꾸거나(Scene 칸), 세이브포인트 표식만 적어 둔 줄은 CSV에서 Speaker와
+    // Sentence가 둘 다 비어 있다. 예전에는 그런 줄에서도 검은 대화창이 글자 없이 떠서,
+    // 모처럼 바뀐 그림을 빈 상자가 가렸다. 그런 줄은 대화창을 감추고 그림만 보여준다.
+    //
+    // 대사는 없는데 화자만 적혀 있는 줄은 감추지 않는다 - 이름표만 띄우는 연출일 수 있고,
+    // 무엇보다 플레이어가 "누가 말하려다 말았다"는 것을 봐야 할 수 있다.
+    // (지문/나레이션은 어차피 이름 칸을 숨기므로 Sentence만 보면 된다)
+    private static bool IsPictureOnlyLine(DialogueLine line)
+    {
+        if (line == null) return false;
+        if (!string.IsNullOrWhiteSpace(line.sentence)) return false;
+        if (line.lineType != LineType.Narration && !string.IsNullOrWhiteSpace(line.speaker)) return false;
+        return true;
+    }
+
     // true를 돌려주면 이번 프레임의 입력은 여기서 다 썼다는 뜻 (Update가 바로 끝난다).
     private bool Update_HideDialogue()
     {
@@ -2435,33 +2680,16 @@ public class DialogueSystem : MonoBehaviour
     // 닫을 때는 사용자가 ↓키로 숨겨 둔 상태(dialogueHidden)를 그대로 되살린다.
     public void SetCoveredByViewer(bool covered)
     {
-        if (dialoguePanel == null) return;
-        if (dialogueCanvasGroup == null)
-        {
-            dialogueCanvasGroup = dialoguePanel.GetComponent<CanvasGroup>();
-            if (dialogueCanvasGroup == null) dialogueCanvasGroup = dialoguePanel.AddComponent<CanvasGroup>();
-        }
-
-        bool visible = !covered && !dialogueHidden;
-        dialogueCanvasGroup.alpha = visible ? 1f : 0f;
-        dialogueCanvasGroup.blocksRaycasts = visible;
+        dialogueCoveredByViewer = covered;
+        RefreshDialogueVisibility();
     }
 
     private void SetDialogueHidden(bool hidden)
     {
         if (dialoguePanel == null) return;
-        if (dialogueCanvasGroup == null)
-        {
-            dialogueCanvasGroup = dialoguePanel.GetComponent<CanvasGroup>();
-            if (dialogueCanvasGroup == null) dialogueCanvasGroup = dialoguePanel.AddComponent<CanvasGroup>();
-        }
 
         dialogueHidden = hidden;
-        dialogueCanvasGroup.alpha = hidden ? 0f : 1f;
-        dialogueCanvasGroup.blocksRaycasts = !hidden;   // 숨긴 동안 AUTO/SKIP 버튼이 눌리지 않게
-
-        // 긴 독백의 어두운 판도 같이 숨긴다 (그림을 보려고 숨기는 것이므로).
-        if (longMonologueDim != null) longMonologueDim.SetActive(!hidden && longMonologueLayout && dialoguePanel.activeInHierarchy);
+        RefreshDialogueVisibility();
 
         if (hidden)
         {
@@ -2497,10 +2725,11 @@ public class DialogueSystem : MonoBehaviour
         // "계속" 표시(▼) 깜빡임은 입력과 무관하게 항상 갱신한다.
         Update_ContinueIndicator();
 
-        // 큰 글자 화면의 어두운 판은 대화창이 숨겨지면(조사 대사를 닫았을 때 등) 같이 숨긴다.
+        // 큰 글자 화면의 어두운 판은 대화창이 숨겨지면(조사 대사를 닫았을 때, ↓키로 숨겼을 때,
+        // 화자·대사가 없어 그림만 보여주는 줄일 때) 같이 숨긴다.
         if (longMonologueDim != null && dialoguePanel != null)
         {
-            bool dimShouldShow = longMonologueLayout && dialoguePanel.activeInHierarchy && !dialogueHidden;
+            bool dimShouldShow = longMonologueLayout && dialoguePanel.activeInHierarchy && DialogueShouldBeVisible;
             if (longMonologueDim.activeSelf != dimShouldShow) longMonologueDim.SetActive(dimShouldShow);
         }
 
@@ -2587,7 +2816,7 @@ public class DialogueSystem : MonoBehaviour
         // 마우스 클릭은 "지금 클릭한 지점 아래에 실제 버튼(Button)이 있을 때만" 대사 넘기기를
         // 막는다. 대사창 자체(배경/텍스트)도 UI라서 EventSystem.IsPointerOverGameObject()로
         // "UI 위인지"만 검사하면 화면 어디를 눌러도 항상 UI 위로 판정되어 클릭이 아예 안 먹히는
-        // 문제가 있었다. QuickBar 버튼(Note 등)을 눌러서 패널을 여는 클릭이 동시에 "대사창
+        // 문제가 있었다. QuickBar 버튼(가방 등)을 눌러서 패널을 여는 클릭이 동시에 "대사창
         // 클릭"으로도 처리되는 것만 막으면 되므로, Button 컴포넌트가 있는지로 좁혀서 검사한다.
         if (Input.GetMouseButtonDown(0) && !IsPointerOverButton())
         {
@@ -2671,6 +2900,7 @@ public class DialogueSystem : MonoBehaviour
     //
     // CSV 컬럼: LineType,Speaker,Sentence,BGM,SFX,IsFadeOut,Item,ChoiceText,NextScenario,
     //           IsEndingChoice,TargetEnding,MinigameLabel,InvestigationId
+    //           MinigameAnswer,MinigameHint,MinigameTimeLimit,MinigameNotes
     // (MinigameLabel은 LineType이 "Minigame"인 행에서만, InvestigationId는 LineType이
     // "Investigate"인 행에서만 쓰인다. 실제 미니게임 조작 방식이 정해지면 여기에 컬럼이 더
     // 추가될 수 있다 - DialogueLine.cs 상단 주석 참고.)
@@ -2721,17 +2951,8 @@ public class DialogueSystem : MonoBehaviour
         // 때마다(챕터 전환/세이브 불러오기 모두 포함) 비우고 이 파일 안에서 다시 쌓는다.
         DialogueLogController.Instance?.ClearLog();
 
-        // ===== #07부터는 수첩이 더 이상 갱신되지 않는다 =====
-        // #07(회사 잠입 조사)은 시나리오의 마지막 이야기 챕터라 그 뒤로 수첩을 다시 볼
-        // 장면이 없다. NoteManager.SetRealtimeUpdate(false)를 걸어두면 이후에 조사/아이템
-        // 획득으로 쌓이는 메모는 전부 보류함(deferred)에만 쌓이고 수첩에는 나타나지 않는다
-        // (FlushDeferredEntries()를 부르지 않는 한 - 이 챕터는 일부러 부르지 않는다).
-        // 세이브를 #07 도중부터 불러올 때도 이 줄을 다시 지나가므로 매번 안전하게 꺼진다.
-        if (csvFileName != null && csvFileName.StartsWith("scenario_07", StringComparison.OrdinalIgnoreCase)
-            && NoteManager.Instance != null)
-        {
-            NoteManager.Instance.SetRealtimeUpdate(false);
-        }
+        // (예전에는 여기서 "#07부터 수첩 갱신 끄기"를 걸었다. 수첩 기능을 없애면서 함께
+        //  빠졌다. CSV의 NoteRealtime 칸도 더 이상 읽지 않는다.)
 
         // Resources/Dialogues/ 폴더 내의 CSV 파일 읽기
         List<Dictionary<string, object>> data = CSVReader.Read("Dialogues/" + csvFileName);
@@ -2739,6 +2960,7 @@ public class DialogueSystem : MonoBehaviour
         currentDialogue = ScriptableObject.CreateInstance<DialogueData>();
         currentDialogue.lines = new List<DialogueLine>();
         currentDialogue.choices = new List<Choice>();
+        endingNoticeLine = false;   // 새 대본이므로 엔딩 안내 상태는 아니다
 
         // ===== Choice 행이 "대본 끝의 선택지"인지 "대사 도중 선택지"인지 가린다 =====
         // 예전에는 Choice 행을 무조건 currentDialogue.choices로 보냈다. 그래서 파일 중간에
@@ -2817,6 +3039,10 @@ public class DialogueSystem : MonoBehaviour
                     ApplySceneColumn(choiceHost, data, i);
                     choiceHost.standingNames = GetField(data[i], "Standing");
                     ApplySoundColumns(choiceHost, data[i]);
+                    // 종이질감 연출도 이 줄들에 먹여야 한다. 안 그러면 연출이 켜진 구간에
+                    // 조사/미니게임 줄이 끼어 있을 때 거기서만 연출이 풀린다
+                    // (예전에 BGM 칸이 이 줄들에서 빠져 있던 것과 같은 함정이다).
+                    ApplyPaperColumns(choiceHost, data, i);
 
                     currentDialogue.lines.Add(choiceHost);
                 }
@@ -2868,9 +3094,29 @@ public class DialogueSystem : MonoBehaviour
                 minigameLine.minigameAnswer = GetField(data[i], "MinigameAnswer").Trim();
                 minigameLine.minigameHint = GetField(data[i], "MinigameHint");
 
+                // 미니게임 4(리듬) 전용 칸. 비어 있거나 0이면 이 미니게임을 쓰지 않는다
+                // (DialogueLine.cs의 minigameNoteCount 주석 참고). CSV에 이 컬럼 자체가
+                // 없는 예전 파일이면 GetField가 ""을 돌려주므로 그냥 0으로 남는다.
+                string noteCountStr = GetField(data[i], "MinigameNotes").Trim();
+                if (!string.IsNullOrWhiteSpace(noteCountStr))
+                {
+                    if (int.TryParse(noteCountStr, out int parsedNoteCount))
+                    {
+                        minigameLine.minigameNoteCount = parsedNoteCount;
+                    }
+                    else
+                    {
+                        Debug.LogWarning($"[DialogueSystem] Minigame 행의 MinigameNotes '{noteCountStr}'이 숫자가 아닙니다. (CSV: {csvFileName}, 행: {i + 2})");
+                    }
+                }
+
                 // 이 줄의 BGM/SFX 칸도 읽어둔다 (ApplySoundColumns() 상단 주석 참고 - 원래
                 // 여기가 빠져 있어서 미니게임 줄에서 세이브를 불러오면 BGM이 안 나오는 버그가 있었다).
                 ApplySoundColumns(minigameLine, data[i]);
+                // 종이질감 연출도 이 줄들에 먹여야 한다. 안 그러면 연출이 켜진 구간에
+                // 조사/미니게임 줄이 끼어 있을 때 거기서만 연출이 풀린다
+                // (예전에 BGM 칸이 이 줄들에서 빠져 있던 것과 같은 함정이다).
+                ApplyPaperColumns(minigameLine, data, i);
 
                 currentDialogue.lines.Add(minigameLine);
                 continue;
@@ -2887,6 +3133,10 @@ public class DialogueSystem : MonoBehaviour
                 // 이 줄의 BGM/SFX 칸도 읽어둔다 (ApplySoundColumns() 상단 주석 참고 - 원래
                 // 여기가 빠져 있어서 추리 줄에서 세이브를 불러오면 BGM이 안 나오는 버그가 있었다).
                 ApplySoundColumns(deductionLine, data[i]);
+                // 종이질감 연출도 이 줄들에 먹여야 한다. 안 그러면 연출이 켜진 구간에
+                // 조사/미니게임 줄이 끼어 있을 때 거기서만 연출이 풀린다
+                // (예전에 BGM 칸이 이 줄들에서 빠져 있던 것과 같은 함정이다).
+                ApplyPaperColumns(deductionLine, data, i);
 
                 currentDialogue.lines.Add(deductionLine);
                 continue;
@@ -2908,6 +3158,10 @@ public class DialogueSystem : MonoBehaviour
                 // 여기가 빠져 있어서 조사 줄에서 세이브를 불러오면 BGM이 안 나오는 버그가 있었다.
                 // #07 회사 조사 세이브가 대표적으로 이 버그를 겪던 경우다).
                 ApplySoundColumns(investigateLine, data[i]);
+                // 종이질감 연출도 이 줄들에 먹여야 한다. 안 그러면 연출이 켜진 구간에
+                // 조사/미니게임 줄이 끼어 있을 때 거기서만 연출이 풀린다
+                // (예전에 BGM 칸이 이 줄들에서 빠져 있던 것과 같은 함정이다).
+                ApplyPaperColumns(investigateLine, data, i);
 
                 currentDialogue.lines.Add(investigateLine);
                 continue;
@@ -2933,6 +3187,12 @@ public class DialogueSystem : MonoBehaviour
             line.standingNames = GetField(data[i], "Standing");
             line.talkerSlot = GetField(data[i], "Talker");
 
+            // ===== 종이질감 연출 (프롤로그 / 엔딩) =====
+            // Paper 칸: (빈칸)=앞 줄 그대로 / White / Black / Off
+            // PaperBackground 칸: 배경 그림도 선화로 같이 얹을지 (TRUE/FALSE)
+            // 빈칸 이어받기는 ApplyPaperColumns 안에서 CSV 한 장을 미리 훑어 처리한다.
+            ApplyPaperColumns(line, data, i);
+
             // ===== 배경이 바뀔 때의 연출 =====
             // Transition 칸: (빈칸)/cut = 즉시, fade = 서서히 바뀜(크로스페이드).
             // TransitionTime 칸: fade에 걸리는 시간(초). 비우면 0.35초.
@@ -2956,9 +3216,6 @@ public class DialogueSystem : MonoBehaviour
             // 진행형 타임어택(미니게임 2)의 목표 지점. TRUE면 이 줄에 도달하는 순간
             // TimeAttackController.StopIfRunning()이 타이머를 끈다 (DialogueLine.cs 주석 참고).
             line.minigameTimerStop = GetField(data[i], "MinigameTimerStop").Trim().ToLower() == "true";
-
-            // 조사기록 실시간 갱신 켜기/끄기 (#07 타임어택 구간에서 끈다)
-            line.noteRealtime = GetField(data[i], "NoteRealtime");
 
             // 선택지 없이 바로 다음 CSV로 넘어가야 하는 장면을 위한 칸 (DialogueData.autoNextScenarioCsv
             // 참고). 보통 CSV 맨 마지막 대사 행에만 채워두면 된다.
@@ -3164,6 +3421,66 @@ public class DialogueSystem : MonoBehaviour
             string raw = GetField(data[i], "Scene").Trim();
             if (!string.IsNullOrEmpty(raw)) current = raw;
             resolvedSceneIds[i] = current;
+        }
+    }
+
+    // ===================================================================================
+    // 종이질감 연출: Paper / PaperBackground 칸의 빈칸 이어받기
+    // ===================================================================================
+    // Scene 칸과 똑같이 "빈칸 = 앞 줄 그대로"다. 그래서 위 ResolveSceneIds와 같은 방식으로
+    // CSV를 읽을 때 미리 한 번 훑어서, 모든 줄에 "이 줄에서 실제로 적용할 값"을 채워 둔다.
+    //
+    // ===== 왜 미리 계산해 두나 (중요) =====
+    // 그냥 "빈칸이면 건드리지 않는다"로 두면, 연출이 켜진 구간의 한가운데에서 세이브를
+    // 불러왔을 때 그 줄의 Paper 칸이 비어 있어서 연출이 꺼진 채로 시작한다. 연출을 켠
+    // 줄은 한참 위에 있으니 다시 지나가지 않기 때문이다.
+    // 미리 이어 내려 두면 어느 줄부터 시작하든 그 줄의 값만 보면 된다.
+    //
+    // 두 칸이 아예 없는 예전 CSV도 그대로 돌아간다(GetField가 ""를 돌려주므로 계속 Off).
+    private List<Dictionary<string, object>> paperCheckedData;
+    private PaperEffectController.Mode[] resolvedPaperModes;
+    private bool[] resolvedPaperBackgrounds;
+
+    private void ApplyPaperColumns(DialogueLine line, List<Dictionary<string, object>> data, int rowIndex)
+    {
+        if (!ReferenceEquals(data, paperCheckedData))
+        {
+            paperCheckedData = data;
+            ResolvePaperModes(data);
+        }
+
+        if (resolvedPaperModes == null || rowIndex < 0 || rowIndex >= resolvedPaperModes.Length) return;
+
+        line.paperMode = resolvedPaperModes[rowIndex];
+        line.paperBackground = resolvedPaperBackgrounds[rowIndex];
+    }
+
+    private void ResolvePaperModes(List<Dictionary<string, object>> data)
+    {
+        if (data == null) { resolvedPaperModes = null; resolvedPaperBackgrounds = null; return; }
+
+        resolvedPaperModes = new PaperEffectController.Mode[data.Count];
+        resolvedPaperBackgrounds = new bool[data.Count];
+
+        var mode = PaperEffectController.Mode.Off;
+        bool withBackground = false;
+
+        for (int i = 0; i < data.Count; i++)
+        {
+            // 알아듣지 못하는 값이면 TryParseMode가 경고를 남기고 false를 돌려준다.
+            // 그 줄은 앞 줄 상태를 그대로 쓴다(장면이 통째로 어그러지지 않게).
+            if (PaperEffectController.TryParseMode(GetField(data[i], "Paper"), out var parsed))
+            {
+                mode = parsed;
+            }
+
+            // 엑셀이 TRUE/true/True를 제멋대로 쓰므로 소문자로 맞춰 비교한다.
+            string bg = GetField(data[i], "PaperBackground").Trim().ToLowerInvariant();
+            if (bg == "true") withBackground = true;
+            else if (bg == "false") withBackground = false;
+
+            resolvedPaperModes[i] = mode;
+            resolvedPaperBackgrounds[i] = withBackground;
         }
     }
 }

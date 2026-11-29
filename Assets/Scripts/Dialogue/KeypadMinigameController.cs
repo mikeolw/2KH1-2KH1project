@@ -43,7 +43,7 @@ public class KeypadMinigameController : MonoBehaviour
     [Header("자동 생성 시 사용할 캔버스 (비워두면 씬에서 찾는다)")]
     public Canvas targetCanvas;
 
-    [Header("색상 (청회색 테마 - MinigameTheme)")]
+    [Header("색상 (검정 테마 - MinigameTheme)")]
     public Color displayColor = MinigameTheme.Well;
     public Color textColor = MinigameTheme.TextBright;
     public Color okColor = MinigameTheme.Ok;

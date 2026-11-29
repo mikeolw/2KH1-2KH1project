@@ -37,6 +37,58 @@ public static class IllustLoader
     public const string ObjectFolder = "Illusts/Objects/";
     public const string StandingFolder = "Illusts/Standings/";
 
+    // =================================================================================
+    // 선화 벌 (종이질감 연출)
+    // =================================================================================
+    // 프롤로그·엔딩의 "흰 종이에 검은 선화 / 검은 종이에 흰 선화" 연출에 쓰는 그림이다.
+    // 평소 그림과 같은 이름으로, 아래 폴더에 넣어 두면 된다.
+    //
+    //   Assets/Resources/Illusts/Standings/STD_Past01_Hansung_Default.png           <- 평소
+    //   Assets/Resources/Illusts/Standings/Ink_Black/STD_Past01_Hansung_Default.png <- 검은 선화
+    //   Assets/Resources/Illusts/Standings/Ink_White/STD_Past01_Hansung_Default.png <- 흰 선화
+    //
+    // ===== 왜 접미사(_Black)가 아니라 폴더인가 =====
+    // 파일 이름이 평소 그림과 똑같아야 다른 것들이 손대지 않고 그대로 돌아가기 때문이다:
+    //   - 립싱크: LoadOpenMouthVariant가 이름 뒤에 "_OpenMouse"를 붙여서 찾는다.
+    //             접미사를 쓰면 "..._Black_OpenMouse"인지 "..._OpenMouse_Black"인지
+    //             순서를 정해야 하고, 어느 쪽이든 파일 이름이 길고 헷갈린다.
+    //   - 배치표: IllustLayout.csv가 "STD_장면_캐릭터" 줄 하나를 표정끼리 물려받는다.
+    //             이름이 달라지면 선화 벌만 배치가 따로 놀게 된다.
+    //   - CSV   : 시나리오의 Standing 칸을 하나도 고치지 않아도 된다. 연출을 켜고 끄는 건
+    //             Paper 칸 하나이고, 어느 벌을 쓸지는 이 로더가 알아서 바꿔 준다.
+    //
+    // 선화 벌에 그림이 아직 없으면 평소 그림으로 대신 보여준다(경고는 폴더마다 한 번만).
+    // 아트가 다 나오기 전에도 장면이 끊기지 않고 돌아가게 하기 위한 것이다.
+    public enum InkSet
+    {
+        Normal,   // 평소 그림
+        Black,    // 검은 선화 (흰 종이에 얹는다)
+        White,    // 흰 선화   (검은 종이에 얹는다)
+    }
+
+    // 지금 쓰는 선화 벌. PaperEffectController가 바꾼다.
+    // 바꾼 뒤에는 이미 떠 있는 그림을 다시 불러와야 한다(StandingSlot.Reload 참고).
+    public static InkSet CurrentInkSet { get; private set; } = InkSet.Normal;
+
+    // 돌려주는 값: 실제로 바뀌었는가. 바뀌었을 때만 화면을 새로 그리면 된다.
+    public static bool SetInkSet(InkSet set)
+    {
+        if (CurrentInkSet == set) return false;
+        CurrentInkSet = set;
+        return true;
+    }
+
+    // 선화 벌에 해당하는 하위 폴더. Normal이면 null (= 평소 폴더를 그대로 쓴다).
+    private static string InkSubFolder(string baseFolder)
+    {
+        switch (CurrentInkSet)
+        {
+            case InkSet.Black: return baseFolder + "Ink_Black/";
+            case InkSet.White: return baseFolder + "Ink_White/";
+            default: return null;
+        }
+    }
+
     // 이미 불러온 그림을 기억해두는 캐시. key는 "폴더+파일이름"(= Resources 기준 전체 경로).
     // 값이 null인 것도 그대로 기억한다 - "찾아봤지만 없더라"는 사실도 캐시해야 없는 파일을
     // 매 줄마다 반복해서 찾는 낭비를 막을 수 있기 때문이다.
@@ -45,9 +97,56 @@ public static class IllustLoader
     // 이미 "없다"고 경고를 띄운 경로. 같은 오타 때문에 콘솔이 수백 줄 도배되는 걸 막는다.
     private static readonly HashSet<string> warnedPaths = new HashSet<string>();
 
-    public static Sprite LoadBackground(string fileName) => Load(BackgroundFolder, fileName);
+    // 스탠딩만 선화 벌이 켜져 있으면 그쪽을 먼저 찾는다.
+    public static Sprite LoadStanding(string fileName) => LoadInkAware(StandingFolder, fileName, true);
+
+    // 소품(Object)은 자료 뷰어·조사 화면에서도 쓰이는 그림이라 연출과 무관하게 평소 것만 쓴다.
     public static Sprite LoadObject(string fileName) => Load(ObjectFolder, fileName);
-    public static Sprite LoadStanding(string fileName) => Load(StandingFolder, fileName);
+
+    // ===== 배경은 일부러 선화 벌을 따라가지 않는다 =====
+    // StageController.ApplyBackground는 "같은 배경 이름이면 다시 읽지 않는다"로 일찍 빠져나간다.
+    // 그래서 배경까지 선화 벌을 따라가게 만들면, 연출을 끌 때 배경 이름이 그대로라 다시 읽히지
+    // 않아서 선화 배경이 화면에 남아 버린다.
+    //
+    // 대신 종이질감 연출은 배경 선화를 따로 한 장 얹는다(PaperEffectController의
+    // Paper_BackgroundInk). 평소 배경과 선화 배경이 서로를 건드리지 않으므로, 연출을 켜고
+    // 끄는 것만으로 깔끔하게 오간다.
+    public static Sprite LoadBackground(string fileName) => Load(BackgroundFolder, fileName);
+
+    // 종이질감 연출이 얹을 배경 선화. 선화 벌이 꺼져 있거나 그림이 없으면 null이다
+    // (그 경우 단색 종이만 깔린다 - 그것도 쓸 만한 그림이라 경고하지 않는다).
+    public static Sprite LoadBackgroundInk(string fileName)
+    {
+        string inkFolder = InkSubFolder(BackgroundFolder);
+        if (inkFolder == null) return null;
+        return Load(inkFolder, fileName, warnIfMissing: false);
+    }
+
+    // 선화 벌이 켜져 있으면 그 폴더에서 먼저 찾고, 없으면 평소 폴더로 돌아간다.
+    private static Sprite LoadInkAware(string baseFolder, string fileName, bool warnIfMissing)
+    {
+        string inkFolder = InkSubFolder(baseFolder);
+        if (inkFolder != null)
+        {
+            // 선화 벌에 없는 건 "아직 안 그린 것"일 수 있으므로 여기서는 경고하지 않는다.
+            Sprite ink = Load(inkFolder, fileName, warnIfMissing: false);
+            if (ink != null) return ink;
+
+            // 대신 폴더마다 한 번만 "선화 벌이 비어 있다"고 알려 준다.
+            if (inkFallbackWarned.Add(inkFolder))
+            {
+                Debug.LogWarning(
+                    $"[IllustLoader] 선화 벌에 그림이 없어 평소 그림으로 대신합니다: " +
+                    $"Assets/Resources/{inkFolder}{fileName}.png\n" +
+                    "  - 변환한 투명 PNG를 평소 그림과 '같은 이름'으로 이 폴더에 넣으면 됩니다.\n" +
+                    "  - 이 경고는 폴더마다 한 번만 나옵니다.");
+            }
+        }
+        return Load(baseFolder, fileName, warnIfMissing);
+    }
+
+    // 선화 벌이 비어 있다고 이미 알려 준 폴더.
+    private static readonly HashSet<string> inkFallbackWarned = new HashSet<string>();
 
     // 실제 로딩 담당. folder는 위 상수 중 하나, fileName은 확장자 없는 파일 이름.
     // 파일이 없으면 null을 반환하고 경고만 남긴다 - 그림 하나 없다고 게임이 멈추면
@@ -103,7 +202,15 @@ public static class IllustLoader
 
         // 입 벌린 그림은 있는 캐릭터도 있고 없는 캐릭터도 있다. 없는 게 정상적인 경우이므로
         // 경고를 남기지 않는다 (warnIfMissing: false).
-        return Load(StandingFolder, standingFileName.Trim() + "_OpenMouse", warnIfMissing: false);
+        //
+        // 선화 벌이 켜져 있으면 선화 벌의 "_OpenMouse"를 먼저 찾는다. 선화 벌에 입 벌린
+        // 그림이 없으면 평소 벌의 것으로 돌아가는데, 그러면 말할 때만 평소 그림이 끼어들어
+        // 깜빡이게 된다. 그래서 선화 벌일 때는 평소 벌로 돌아가지 않고 립싱크를 건너뛴다.
+        string name = standingFileName.Trim() + "_OpenMouse";
+        string inkFolder = InkSubFolder(StandingFolder);
+        if (inkFolder != null) return Load(inkFolder, name, warnIfMissing: false);
+
+        return Load(StandingFolder, name, warnIfMissing: false);
     }
 
     // 씬을 완전히 새로 시작할 때처럼 메모리를 정리하고 싶을 때 호출한다.

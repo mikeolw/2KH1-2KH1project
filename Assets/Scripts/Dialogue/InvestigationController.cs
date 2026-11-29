@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -175,19 +175,8 @@ public partial class InvestigationController : MonoBehaviour
         onExitCallback = onExit;
         activeScreenId = investigationId.Trim();
 
-        // ===== #07부터는 수첩이 더 이상 갱신되지 않는다 =====
-        // #07(회사 잠입 조사)은 시나리오의 마지막 이야기 챕터라 그 뒤로 수첩을 다시 볼
-        // 장면이 없다. 조사 화면 id는 배경 파일 이름과 같아서 "BG_07_"로 시작하는 화면에
-        // 들어오는 순간이 곧 "#07에 들어왔다"는 뜻이다 - DialogueSystem.LoadDialogueFromCSV()의
-        // scenario_07 CSV 훅과 같은 목적이지만, scenario_07.csv가 아직 없어도(테스트용
-        // DialogueData 에셋으로 곧장 들어오는 경우 등) 확실히 걸리도록 여기서도 한 번 더 끈다.
-        // NoteManager.SetRealtimeUpdate(false)를 걸면 이후 조사/아이템 획득으로 쌓이는 메모는
-        // 전부 보류함(deferred)에만 쌓이고 수첩에는 나타나지 않는다 - 이 챕터는 끝난 뒤에도
-        // 일부러 FlushDeferredEntries()를 부르지 않으므로 계속 안 보인다.
-        if (activeScreenId.StartsWith("BG_07", StringComparison.OrdinalIgnoreCase) && NoteManager.Instance != null)
-        {
-            NoteManager.Instance.SetRealtimeUpdate(false);
-        }
+        // (예전에는 여기서 "#07부터 수첩 갱신 끄기"를 걸었다. 수첩 기능을 없애면서 함께
+        //  빠졌다 - DialogueSystem.LoadDialogueFromCSV()의 같은 자리 주석 참고.)
 
         // ===== CSV가 직접 연 화면의 AutoFinish는 이미 할 일을 마친 것으로 본다 =====
         // AutoFinish는 "이 화면에 도착하면 지금까지의 조사를 끊고 다음 흐름으로 넘긴다"는
@@ -222,10 +211,6 @@ public partial class InvestigationController : MonoBehaviour
     private void EnterScreen(string screenId, ScreenData screen)
     {
         ShowScreenContent(screen);
-
-        // 이 화면을 여는 순간 적히는 수첩 메모(TriggerType=Investigate)를 먼저 남긴다.
-        // 조사를 마칠 때도 한 번 더 부르지만(Exit 참고) 중복은 NoteManager가 걸러낸다.
-        NoteManager.Instance?.OnInvestigationStarted(screenId);
 
         // ===== 자료실 앞 복도 감시 =====
         // 이 화면에 있는 동안만 복도에 직원들이 오간다. 들키면 안 되는 인물이 보일 때
@@ -439,16 +424,9 @@ public partial class InvestigationController : MonoBehaviour
         // 여기서 켜면 암전이 진행되는 동안 직전 대사가 남은 대화창이 그대로 떠 있었다.
         // 대화창은 다음 대사가 실제로 표시되는 순간 DialogueSystem.ShowDialoguePanel()이 켠다.
 
-        // 이 조사에서 거쳐 간 화면을 전부 마쳤다는 사실을 조사기록(수첩)에 남긴다.
-        // (NextScreen/PrevScreen 화살표로 여러 화면을 오갔을 수 있으므로 activeScreenId
-        // 하나만이 아니라 visitedScreenIds 전체를 기록한다.)
-        if (NoteManager.Instance != null)
-        {
-            foreach (var id in visitedScreenIds)
-            {
-                NoteManager.Instance.OnInvestigationFinished(id);
-            }
-        }
+        // (예전에는 여기서 "거쳐 간 화면을 전부 마쳤다"는 사실을 수첩에 남겼다.
+        //  수첩 기능을 없앴으므로 방문 목록만 비운다. visitedScreenIds 자체는 조사 중
+        //  화면 이동 판정에 계속 쓰이므로 그대로 둔다.)
         visitedScreenIds.Clear();
         activeScreenId = null;
 
@@ -915,8 +893,8 @@ public partial class InvestigationController : MonoBehaviour
         tmp.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
         tmp.raycastTarget = false;
 
-        var normalColor = hasArt ? new Color(0.663f, 0.729f, 0.788f) : Color.white;   // A9BAC9
-        var hoverColor = hasArt ? new Color(0.851f, 0.89f, 0.922f) : Color.white;     // D9E3EB
+        var normalColor = hasArt ? new Color(0.719f, 0.719f, 0.719f) : Color.white;   // B7B7B7
+        var hoverColor = hasArt ? new Color(0.884f, 0.884f, 0.884f) : Color.white;    // E1E1E1
         tmp.color = normalColor;
         if (icon != null) icon.color = normalColor;
         var tint = go.AddComponent<UIHoverTint>();
@@ -1034,7 +1012,8 @@ public partial class InvestigationController : MonoBehaviour
         pendingFollowUps = null;
 
         // 한 번이라도 누른 오브젝트에는 작은 체크를 붙인다 (CreateHotspot 아래 MarkInspected 참고).
-        MarkInspected(obj);
+        // 반환값은 "이번 클릭이 이 오브젝트의 첫 조사인가"다 - 아래 혼잣말 판정에 쓴다.
+        bool firstInspectionOfThisHotspot = MarkInspected(obj);
 
         // 경찰서: 다른 오브젝트를 충분히 조사했으면 아이가 나타난다.
         RevealPoliceChildIfNeeded();
@@ -1178,91 +1157,15 @@ public partial class InvestigationController : MonoBehaviour
         }
 
         // ===== 이미 가져온 자료실 단서를 다시 누르면 안내 한 줄만 보여준다 =====
-        // 수첩 기록/아이템 지급/자동 이동 검사는 처음 조사할 때 이미 끝났으므로 전부 건너뛴다.
+        // 아이템 지급/자동 이동 검사는 처음 조사할 때 이미 끝났으므로 전부 건너뛴다.
         if (activeScreenId != null && IsArchiveClue(activeScreenId, obj.gameObject.name) && HasAllItemsOf(obj.itemId))
         {
             ShowLineInDialogue("", AlreadyCheckedClueText, fromObject: true);
             return;
         }
 
-        // ===== 무엇을 살펴봤는지 조사기록(수첩)에 남긴다 =====
-        // 이 게임의 수첩은 주인공이 조사하면서 실시간으로 적어나가는 것이므로,
-        // 조사한 것은 무엇이든 기록에 남아야 한다.
-        //   1) NoteEntries.csv에 이 오브젝트용으로 따로 써둔 문장이 있으면 그것을 쓴다.
-        //   2) 없으면 방금 조사해서 화면에 나온 내용을 그대로 수첩에 옮겨 적는다.
-        // 예전에는 1번만 있어서, CSV에 안 적어둔 오브젝트를 조사하면 수첩이 그대로였다.
-        // (#01 내 책상만 해도 조사할 것이 일곱 개인데 CSV에는 두 개뿐이었다)
-        if (NoteManager.Instance != null && !string.IsNullOrEmpty(activeScreenId))
-        {
-            bool hasWrittenNote = NoteManager.Instance.OnHotspotInspected(activeScreenId, obj.gameObject.name);
-
-            // 이 오브젝트로 얻는 아이템에 수첩 메모(TriggerType=Item)가 따로 적혀 있으면, 그 메모가
-            // 아이템을 얻는 순간 들어가므로 조사 문장을 또 옮겨 적지 않는다 (같은 내용이 두 번 적히던 문제).
-            if (!hasWrittenNote && obj.type == HotspotType.Item)
-            {
-                var noteItems = ParseItemList(obj.itemId);
-                if (noteItems != null)
-                {
-                    foreach (string id in noteItems)
-                    {
-                        if (NoteManager.Instance.HasEntryFor("Item", id)) { hasWrittenNote = true; break; }
-                    }
-                }
-            }
-
-            // 선택지가 달린 오브젝트(예: OBJ_07_Manager, 자료실 문)는 질문 문장만으로는 아직
-            // 확정된 사실이 아니다 - 플레이어가 무엇을 고르느냐에 따라 결과가 갈리므로,
-            // 질문 자체를 수첩에 자동으로 옮겨 적지 않는다. (꼭 남겨야 하면 NoteEntries.csv에
-            // 직접 써두면 위의 hasWrittenNote로 잡혀 그대로 적힌다.)
-            // Talk(대사)뿐 아니라 Description(지문 - 화자 없는 혼잣말/선택 상황)에도 선택지가
-            // 붙을 수 있으므로 타입은 보지 않고 talkChoices 존재 여부만 본다.
-            bool hasChoices = obj.talkChoices != null && obj.talkChoices.Count > 0;
-
-            // ===== 사람과 나눈 대화는 수첩에 그대로 따라 적지 않는다 =====
-            // 대화 전체가 수첩에 박히면 메모가 아니라 대본이 된다. 말을 거는 오브젝트(Talk)와,
-            // 차재훈이 아닌 사람이 말하는 지문(예: #07 사무실 직원)은 자동 메모를 건너뛴다.
-            // 차재훈의 혼잣말(책상 서랍 등)은 그대로 적힌다. NoteEntries.csv에 직접 적은
-            // 메모는 이 검사와 상관없이 위의 hasWrittenNote로 적힌다.
-            string explicitWho = obj.explicitSpeaker ?? "";
-            bool isConversation = obj.type == HotspotType.Talk ||
-                                  (!string.IsNullOrEmpty(explicitWho) && explicitWho != "차재훈");
-
-            // ===== 자료실의 쓸모없는 책은 수첩에 적지 않는다 =====
-            // 책이 24권인데 그중 21권이 "쓸데없는 자료다." 한 줄뿐이다. 그대로 두면 누를 때마다
-            // 수첩에 같은 문장이 쌓여서, 21줄로 뒤덮인 수첩에서 정작 중요한 메모를 찾을 수 없게
-            // 된다. 단서 책 3권은 평소대로 적힌다.
-            bool skipAutoNote = isConversation ||
-                                IsArchiveJunkBook(activeScreenId, obj.gameObject.name);
-
-            if (!hasWrittenNote && !hasChoices && !skipAutoNote)
-            {
-                // Talk 타입은 대사이므로 "누가 이렇게 말했다" 형태로, 나머지는 조사 설명 그대로 적는다.
-                string noteBody = obj.type == HotspotType.Talk ? obj.talkSentence : obj.description;
-
-                // 이어지는 대사가 있으면 수첩에도 전부 옮겨 적는다 (원래 한 칸 안에 \n\n으로 이어 쓰던 것과 같은 모양).
-                if (obj.followUpLines != null)
-                {
-                    foreach (var follow in obj.followUpLines)
-                    {
-                        if (!string.IsNullOrWhiteSpace(follow.text)) noteBody += "\n\n" + follow.text;
-                    }
-                }
-                string noteName = obj.type == HotspotType.Talk
-                    ? (string.IsNullOrEmpty(obj.talkSpeaker) ? obj.objectName : obj.talkSpeaker)
-                    : obj.objectName;
-
-                // ===== talkSpeaker를 그대로 넘기면 안 된다 =====
-                // InvestigatableObject를 만들 때 talkSpeaker는 "비어 있으면 objectName으로
-                // 대신 채우는" 식으로 세팅된다(이 파일 999번째 줄). 그래서 말을 거는 대상이
-                // 아닌 물건도 talkSpeaker가 비어 있지 않다. 그대로 넘기면 말을 걸 수 없는 물건까지
-                // 전부 "증언" 탭으로 가버린다. Talk 타입일 때만 화자로 인정한다.
-                string noteSpeaker = obj.type == HotspotType.Talk ? obj.talkSpeaker : "";
-
-                NoteManager.Instance.AddAutoEntry(
-                    activeScreenId, obj.gameObject.name, noteName, noteBody,
-                    noteSpeaker, obj.itemId);
-            }
-        }
+        // (예전에는 여기에서 조사한 내용을 수첩에 자동으로 옮겨 적었다. 수첩 기능을
+        //  없앴으므로 그 처리도 함께 빠졌다 - 모은 단서는 가방에서만 다시 확인한다.)
 
         // ===== 오브젝트 하나가 아이템 여러 개를 한 번에 주는 경우 =====
         // ItemId 칸에 "이름1|이름2"처럼 세로줄로 여러 개를 적어두면 전부 가방에 넣는다
@@ -1277,9 +1180,16 @@ public partial class InvestigationController : MonoBehaviour
         {
             foreach (string grantedId in grantedItemIds)
             {
+                // ===== 가방에 넣지 않는 자료 (ItemData.csv의 NotInBag 칸) =====
+                // 그 자리에서 펼쳐 보기만 하고 들고 오지는 않는 서류다(예: 경찰서의 수사 기록).
+                // 아래 뷰어 열기는 ItemDatabase만 보고 동작하므로, 여기서 건너뛰어도 서류는
+                // 그대로 펼쳐진다. "아이템을 얻었다" 토스트만 뜨지 않는다.
+                var granted = ItemDatabase.Get(grantedId);
+                if (granted != null && granted.notInBag) continue;
+
                 InventoryManager.Instance.AddItem(grantedId);
+                grantedAnyItem = true;
             }
-            grantedAnyItem = true;
         }
 
         // ===== 뷰어를 열지 않고 대사+토스트로만 안내하는 오브젝트 =====
@@ -1331,6 +1241,19 @@ public partial class InvestigationController : MonoBehaviour
                 : "";
         }
 
+        // 조합 힌트("카메라에 꽂아 보자.")는 원래 자료 뷰어를 닫은 직후에 나왔다.
+        // 뷰어를 건너뛰는 오브젝트는 그 시점이 없으므로 대사 맨 끝에 한 줄로 붙인다
+        // (AppendCombineHintFollowUp 주석 참고).
+        if (grantedAnyItem && skipAutoViewer)
+        {
+            AppendCombineHintFollowUp(grantedItemIds != null && grantedItemIds.Count > 0
+                                      ? grantedItemIds[0] : obj.itemId);
+        }
+
+        // 화면의 "사람 전원"과 이야기를 마치는 순간 나오는 혼잣말을 대사 맨 끝에 붙인다
+        // (AllTalkedMonologues 참고). 처음 조사한 클릭에서만 검사하므로 한 번만 나온다.
+        if (firstInspectionOfThisHotspot) AppendAllTalkedMonologue(obj.gameObject.name);
+
         // 경찰서 아이: 이 대사를 닫으면 사라진다 (DismissTalkLine에서 처리).
         policeChildVanishPending = IsPoliceChild(activeScreenId, obj.gameObject.name);
 
@@ -1371,6 +1294,21 @@ public partial class InvestigationController : MonoBehaviour
         {
             DialogueSystem.Instance.ShowInvestigationLine(speaker, sentence, longMonologue, newLongScreen);
         }
+    }
+
+    // ===== 조사 밖에서 온 한 줄 =====
+    // 조사 오브젝트를 누른 것이 아니라, 가방에서 자료를 펼쳐 보고 닫은 뒤에 띄우는 혼잣말에
+    // 쓴다 (ItemData.csv의 AfterViewLine 칸 - DocumentViewerController.FlushAfterViewLine).
+    // 조사 중이 아닐 때는 아무 일도 하지 않는다. 조사 화면 없이 IsShowingTalkLine을 켜면
+    // 클릭이 "조사 대사 닫기"로 가서 본편 대사가 멈춰 버린다.
+    //
+    // fromObject를 false로 두므로, 이 줄이 떠 있어도 화살표로 화면을 옮길 수 있다
+    // (오브젝트를 눌러서 뜬 대사만 이동을 막는다 - ShowLineInDialogue 주석 참고).
+    public void ShowExtraLine(string speaker, string sentence)
+    {
+        if (!inSession || string.IsNullOrWhiteSpace(sentence)) return;
+        if (IsShowingTalkLine) return;   // 읽던 조사 대사를 밀어내지 않는다
+        ShowLineInDialogue(speaker, sentence);
     }
 
     // DialogueSystem.Update()가 조사 대사 표시 중 스페이스/클릭을 감지했을 때 호출한다.

@@ -18,9 +18,10 @@ using UnityEngine.UI;
 // 말풍선은 "보여주기만" 한다: 매 프레임 대화창의 글자와 타이핑 진행(몇 글자까지 보였나)을
 // 그대로 따라 그리고, 그동안 대화창의 그림·글자·이름 칸은 투명하게 감춘다(AUTO/SKIP 버튼은 남는다).
 // 말풍선은 대화창(dialoguePanel)의 자식이라, 대화창이 꺼지거나 ↓로 숨겨지면 같이 사라진다.
+// 줄바꿈만은 대화창을 따라가지 않고 어절 단위로 다시 잡는다 (아래 "자연스러운 줄바꿈").
 //
 // ===== 모양 (픽셀 스타일) =====
-// 꼬리 없이, 뒤가 살짝 비치는 어두운 바탕 + 도트 한 칸 두께의 청회색 외곽선 +
+// 꼬리 없이, 뒤가 살짝 비치는 어두운 바탕 + 도트 한 칸 두께의 회색 외곽선 +
 // 계단식으로 깎인 모서리. 메인 글꼴이 도트 글꼴이라 둥근 모서리와 1px 선은 어울리지 않는다.
 // 이름은 말풍선 왼쪽 위에 걸친 같은 모양의 이름표.
 //
@@ -64,7 +65,9 @@ public class SpeechBubble : MonoBehaviour
     //             글꼴 격자(16px)의 1/4이라 글자와 테두리의 눈금이 어긋나 보이지 않는다.
     // PixelCut  : 모서리를 몇 칸 깎을지. 2면 두 단 계단이 되어 가장 흔한 도트 UI 모양이 된다.
     // PixelBorder: 외곽선 두께. 한 칸으로 두면 선이 도트 하나처럼 보인다.
-    public const int PixelStep = 4;
+    // 눈금은 UI 공통 도트 칸(UIKit.DotUnit)과 같은 값을 쓴다. 테두리·구분선도 같은 칸으로
+    // 그려지므로(UIKit의 도트 테두리), 말풍선과 나머지 UI의 도트 눈금이 어긋나지 않는다.
+    public const int PixelStep = UIKit.DotUnit;
     public const int PixelCut = 2;
     public const float PixelBorder = PixelStep;
 
@@ -375,6 +378,139 @@ public class SpeechBubble : MonoBehaviour
         return rt.rect.width * scale * MeasureHead(standing.sprite).halfWidth;
     }
 
+    // ---------------------------------------------------------------------------------
+    // 자연스러운 줄바꿈
+    // ---------------------------------------------------------------------------------
+    // ===== 무엇이 어색했나 =====
+    // 두 가지가 겹쳐 있었다.
+    //   1) TextMeshPro는 한글을 중국어·일본어와 한 묶음으로 보고 "글자 사이 어디서든"
+    //      줄을 끊는다. 그래서 "그만두고 싶다"가 "그만두고 싶" / "다" 처럼 단어 가운데서
+    //      쪼개졌다.
+    //   2) 말풍선 폭을 늘 최대치(MaxTextWidth)로 잡고 재서, 두 줄이 되는 대사는 첫 줄이
+    //      끝까지 꽉 차고 둘째 줄에 한두 글자만 덜렁 남았다.
+    //
+    // ===== 어떻게 고쳤나 =====
+    //   1) 줄바꿈을 TMP에 맡기지 않고 어절(공백) 단위로 직접 끊는다.
+    //   2) "줄 수가 늘어나지 않는 가장 좁은 폭"을 찾아 그 폭으로 끊는다. 줄 수가 같다면
+    //      폭이 좁을수록 줄 길이가 고르게 나뉘므로, 결과적으로 양쪽 줄 길이가 비슷해지고
+    //      말풍선도 글자에 꼭 맞게 줄어든다.
+    //
+    //      예) "...언제까지 어릴 때 꿈만 꿀 건데."
+    //        예전:  [언제까지 어릴 때 꿈만 꿀 건]   새것:  [언제까지 어릴 때]
+    //               [데.                      ]          [꿈만 꿀 건데.    ]
+    //
+    // ===== 왜 공백을 '\n'으로 "바꿔" 넣는가 (중요) =====
+    // 말풍선은 아래 대화창의 글자를 따라 그리고, 타이핑 진행도 대화창의
+    // maxVisibleCharacters(몇 번째 글자까지 보일지)를 그대로 받아 쓴다. 줄바꿈 문자를
+    // 새로 끼워 넣으면 그 뒤 글자 번호가 하나씩 밀려서 대화창과 말풍선의 타이핑이
+    // 어긋난다(말풍선이 한 글자 늦게 찍힌다). 공백 한 칸을 줄바꿈 한 칸으로 "교체"하면
+    // 글자 수가 그대로여서 번호가 어긋나지 않는다.
+    //
+    // 작가가 CSV에 직접 넣은 줄바꿈(\n)은 손대지 않고, 그 사이사이만 다시 끊는다.
+
+    // 폭 제한 없이 재고 싶을 때 넘기는 값. GetPreferredValues에 0을 주면 "폭 0으로 접어라"로
+    // 읽혀서 글자마다 줄이 바뀌므로, 넉넉히 큰 값을 준다.
+    private const float MeasureWide = 100000f;
+
+    // 지금 말풍선에 넣어 둔(줄바꿈을 다시 잡은) 글자와, 그것을 만들어낸 대화창 원문.
+    private string wrapped;
+    private string wrappedFrom;
+
+    // raw를 어절 단위로 다시 끊어 돌려준다. 글자 수는 raw와 똑같다(공백 ↔ 줄바꿈 교체).
+    public static string Rewrap(TMP_Text probe, string raw, float maxWidth)
+    {
+        if (probe == null || string.IsNullOrEmpty(raw)) return raw ?? "";
+
+        string[] paragraphs = raw.Split('\n');
+
+        // 어절과 그 폭을 미리 재 둔다. 아래에서 폭을 바꿔가며 열 번 넘게 끊어 보므로,
+        // 그때마다 TMP에 물어보면 느리다. 한 번 재 두고 더하기만 한다.
+        var words = new string[paragraphs.Length][];
+        var widths = new float[paragraphs.Length][];
+        bool anySpace = false;
+        for (int p = 0; p < paragraphs.Length; p++)
+        {
+            words[p] = paragraphs[p].Split(' ');
+            if (words[p].Length > 1) anySpace = true;
+            widths[p] = new float[words[p].Length];
+            for (int i = 0; i < words[p].Length; i++) widths[p][i] = TextWidth(probe, words[p][i]);
+        }
+
+        // 끊을 자리(공백)가 아예 없으면 TMP의 기본 줄바꿈에 맡긴다.
+        if (!anySpace) return raw;
+
+        // 공백 한 칸의 폭. 글꼴에 따라 공백에도 자간이 붙으므로 직접 빼서 구한다.
+        float spaceW = TextWidth(probe, "가 가") - TextWidth(probe, "가가");
+        if (spaceW <= 0f) spaceW = TextWidth(probe, " ");
+
+        // 최대 폭에서 몇 줄이 되는지. 이 줄 수를 늘리지 않는 선에서 폭을 줄여 나간다.
+        int target = CountLines(words, widths, spaceW, maxWidth);
+
+        float lo = 1f, hi = maxWidth;                  // lo: 줄이 늘어나는 폭 / hi: 안 늘어나는 폭
+        for (int step = 0; step < 12; step++)          // 560 -> 약 0.14 단위까지 좁혀진다
+        {
+            float mid = (lo + hi) * 0.5f;
+            if (CountLines(words, widths, spaceW, mid) <= target) hi = mid;
+            else lo = mid;
+        }
+
+        return Wrap(words, widths, spaceW, hi);
+    }
+
+    // 이 폭으로 끊으면 몇 줄이 되는지 (글자를 실제로 만들지 않고 더하기만 한다).
+    private static int CountLines(string[][] words, float[][] widths, float spaceW, float width)
+    {
+        int lines = 0;
+        for (int p = 0; p < words.Length; p++)
+        {
+            lines++;                                   // 작가가 끊어 둔 한 토막은 최소 한 줄
+            float used = widths[p][0];
+            for (int i = 1; i < words[p].Length; i++)
+            {
+                float next = used + spaceW + widths[p][i];
+                // used가 0이면 그 줄엔 아직 아무것도 없다(연속 공백). 빈 줄을 만들지 않는다.
+                if (next > width && used > 0f) { lines++; used = widths[p][i]; }
+                else used = next;
+            }
+        }
+        return lines;
+    }
+
+    // CountLines와 똑같은 순서로 끊으면서 글자를 만든다.
+    private static string Wrap(string[][] words, float[][] widths, float spaceW, float width)
+    {
+        var sb = new System.Text.StringBuilder();
+        for (int p = 0; p < words.Length; p++)
+        {
+            if (p > 0) sb.Append('\n');                // 작가가 넣어 둔 줄바꿈
+            sb.Append(words[p][0]);
+            float used = widths[p][0];
+            for (int i = 1; i < words[p].Length; i++)
+            {
+                float next = used + spaceW + widths[p][i];
+                if (next > width && used > 0f)
+                {
+                    sb.Append('\n');                   // 공백 한 칸을 줄바꿈으로 교체 (글자 수 유지)
+                    used = widths[p][i];
+                }
+                else
+                {
+                    sb.Append(' ');
+                    used = next;
+                }
+                sb.Append(words[p][i]);
+            }
+        }
+        return sb.ToString();
+    }
+
+    // 줄바꿈 없이 한 줄로 늘어놓았을 때의 폭.
+    private static float TextWidth(TMP_Text probe, string s)
+    {
+        if (string.IsNullOrEmpty(s)) return 0f;
+        return probe.GetPreferredValues(s, MeasureWide, 0f).x;
+    }
+
     // 긴 대사가 들어갈 네모. 자리를 고를 때 "이만큼은 비워 두자"는 기준이 된다.
     private Vector2 MeasureReserve()
     {
@@ -387,7 +523,7 @@ public class SpeechBubble : MonoBehaviour
         Vector2 pref = text.GetPreferredValues(sb.ToString(), MaxTextWidth, 0f);
 
         // 잰 뒤에는 원래 글자로 되돌려 둔다 (LateUpdate가 다시 맞추지만 한 프레임도 어긋나지 않게).
-        text.text = source != null ? source.text : "";
+        text.text = wrapped ?? (source != null ? source.text : "");
 
         return new Vector2(MaxTextWidth + PadX * 2f, Mathf.Ceil(pref.y) + PadTop + PadBottom);
     }
@@ -478,11 +614,16 @@ public class SpeechBubble : MonoBehaviour
     }
 
     // 전체 문장을 넣어 말풍선 크기를 잰다 (글자는 원래 대화창 것을 따라간다).
+    // 줄바꿈은 TMP에 맡기지 않고 어절 단위로 직접 끊어 둔다 (아래 Rewrap).
     private Vector2 MeasureBody(out float textW)
     {
-        text.text = source.text;
+        wrappedFrom = source.text;
+        wrapped = Rewrap(text, wrappedFrom, MaxTextWidth);
+
+        text.text = wrapped;
         text.maxVisibleCharacters = 0;
-        Vector2 pref = text.GetPreferredValues(source.text, MaxTextWidth, 0f);
+        Vector2 pref = text.GetPreferredValues(wrapped, MaxTextWidth, 0f);
+        text.text = wrapped;   // GetPreferredValues가 내부 글자를 건드리므로 다시 넣는다
         textW = Mathf.Min(MaxTextWidth, Mathf.Ceil(pref.x) + 2f);
         return new Vector2(Mathf.Max(MinBodyWidth, textW + PadX * 2f), Mathf.Ceil(pref.y) + PadTop + PadBottom);
     }
@@ -508,7 +649,15 @@ public class SpeechBubble : MonoBehaviour
     private void LateUpdate()
     {
         if (source == null) return;
-        if (text.text != source.text) text.text = source.text;
+
+        // 대화창 글자가 바뀌었으면(새 줄) 줄바꿈을 다시 잡는다. 말풍선을 다시 띄우지 않고
+        // 글자만 갈리는 경우(대화창을 숨겼다 다시 보이기 등)도 여기서 걸린다.
+        if (source.text != wrappedFrom)
+        {
+            wrappedFrom = source.text;
+            wrapped = Rewrap(text, wrappedFrom, MaxTextWidth);
+        }
+        if (text.text != wrapped) text.text = wrapped;
         text.maxVisibleCharacters = source.maxVisibleCharacters;
 
         bool showIndicator = sourceIndicator != null && sourceIndicator.gameObject.activeInHierarchy;
@@ -735,8 +884,11 @@ public class SpeechBubble : MonoBehaviour
     private static void Sliced(RectTransform rt)
     {
         var img = rt.GetComponent<Image>();
-        img.type = Image.Type.Sliced;
-        img.pixelsPerUnitMultiplier = 1f;
+
+        // 9-slice로 늘리면서, 도트 한 칸이 화면 정수 픽셀에 떨어지도록 배율을 보정한다.
+        // (UIKit.DotPixelMultiplier 주석에 왜 필요한지 적어 두었다. 말풍선·이름표·
+        //  AUTO/SKIP 판이 모두 이 한 곳을 지나가므로 여기만 거치면 다 같이 선명해진다.)
+        UIKit.ApplyDotSprite(img, img.sprite, PixelStep);
     }
 
     // =================================================================================
@@ -757,46 +909,11 @@ public class SpeechBubble : MonoBehaviour
     // 아래 RoundedSprite는 경계의 알파를 0~1로 부드럽게 깎아 둥글게 보이게 한다.
     // 도트 스타일에서는 그 반투명 테두리가 "흐린 선"으로 보인다. 그래서 여기서는
     // 알파를 0 또는 1만 쓰고, 텍스처도 Point로 확대해 계단을 그대로 유지한다.
-    private static readonly Dictionary<int, Sprite> pixelCache = new Dictionary<int, Sprite>();
-
+    // 실제로 그림을 만드는 코드는 UIKit에 있다. 창·버튼의 테두리가 말풍선과 똑같은
+    // 계단 모양이어야 하므로, 양쪽이 한 함수를 나눠 쓴다 (UIKit.PixelBoxSprite).
     public static Sprite PixelBoxSprite(int cut, int step)
     {
-        if (cut < 1) cut = 1;
-        if (step < 1) step = 1;
-
-        int key = cut * 1000 + step;
-        if (pixelCache.TryGetValue(key, out var cached) && cached != null) return cached;
-
-        int c = cut * step;        // 모서리에서 깎여 나가는 길이
-        int S = c * 2 + 2;         // 가운데 2칸은 9-slice로 늘어나는 부분
-
-        var tex = new Texture2D(S, S, TextureFormat.RGBA32, false)
-        {
-            wrapMode = TextureWrapMode.Clamp,
-            // 이게 빠지면 늘릴 때 계단이 흐려진다 (도트 스타일의 핵심)
-            filterMode = FilterMode.Point,
-        };
-
-        var px = new Color[S * S];
-        for (int y = 0; y < S; y++)
-        {
-            for (int x = 0; x < S; x++)
-            {
-                // 가장 가까운 가장자리에서 몇 칸 떨어져 있나
-                int bx = Mathf.Min(x, S - 1 - x) / step;
-                int by = Mathf.Min(y, S - 1 - y) / step;
-                bool inside = bx + by >= cut;
-                px[y * S + x] = new Color(1f, 1f, 1f, inside ? 1f : 0f);
-            }
-        }
-        tex.SetPixels(px);
-        tex.Apply();
-
-        // 9-slice 가장자리는 깎인 부분(c)까지. 가운데 2칸만 늘어난다.
-        var sprite = Sprite.Create(tex, new Rect(0, 0, S, S), new Vector2(0.5f, 0.5f), 100f, 0,
-                                   SpriteMeshType.FullRect, new Vector4(c, c, c, c));
-        pixelCache[key] = sprite;
-        return sprite;
+        return UIKit.PixelBoxSprite(cut, step);
     }
 
     // ===== 모서리가 둥근 흰 사각형을 코드로 만든다 (그림 파일 없이, 9-slice로 늘려 쓴다) =====

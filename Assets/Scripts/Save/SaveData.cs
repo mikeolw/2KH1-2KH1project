@@ -46,17 +46,10 @@ public class SaveData
     //  InventoryManager 내부의 HashSet을 List로 바꿔서 여기 담는다.)
     public List<string> acquiredItemIds = new List<string>();
 
-    // 지금까지 조사기록(메모장)에 추가된 항목의 EntryId 목록.
-    public List<string> noteEntryIds = new List<string>();
-
-    // ===== 자동으로 만들어진 메모(auto_...)의 정의 =====
-    // 조사하다 즉석에서 만들어지는 메모는 NoteEntries.csv에 정의가 없고 실행 중 메모리에만
-    // 있다. 그래서 EntryId만 저장하면, 게임을 껐다 켜고 이어하기 할 때 본문을 찾지 못해
-    // 그 메모들이 통째로 사라졌다. 정의 자체를 같이 저장해 되살린다.
-    //
-    // JsonUtility는 Dictionary를 직렬화하지 못하므로 [Serializable] 클래스의 List로 담는다
-    // (acquiredItemIds가 HashSet 대신 List를 쓰는 것과 같은 이유).
-    public List<SavedAutoNote> noteAutoEntries = new List<SavedAutoNote>();
+    // (예전에는 수첩(메모장)에 적힌 항목 목록 noteEntryIds와 자동 메모 정의
+    //  noteAutoEntries도 함께 저장했다. 수첩 기능을 없애면서 두 칸을 지웠다.
+    //  JsonUtility는 모르는 칸을 그냥 무시하므로, 그 칸이 들어있는 예전 세이브 파일도
+    //  그대로 불러진다 - 수첩 내용만 읽히지 않을 뿐이다.)
 
     // ===== 자료 뷰어에서 이미 그어진 형광펜 =====
     // "그림이름#순서" 목록 (DocumentHighlights.Spot.Key). 이게 없으면 불러온 뒤 같은 서류를
@@ -80,18 +73,4 @@ public class SaveData
     public float timeAttackRemainingSeconds;
     public string timeAttackStopSavePointId;
     public EndingType timeAttackFailEnding;
-}
-
-// 자동으로 만들어진 수첩 메모 한 줄의 정의. SaveData.noteAutoEntries에 담긴다.
-// 필드 구성은 NoteManager.NoteEntry에서 "저장해야 되살릴 수 있는 것"만 추린 것이다.
-// (category/title은 CSV에서만 오는 값이라 자동 메모에는 항상 비어 있으므로 저장하지 않는다.)
-[Serializable]
-public class SavedAutoNote
-{
-    public string entryId;
-    public string chapter;
-    public string text;
-    public string speaker;
-    public string itemId;
-    public int order;
 }

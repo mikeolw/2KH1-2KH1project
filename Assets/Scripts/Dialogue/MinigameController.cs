@@ -181,7 +181,8 @@ public class MinigameController : MonoBehaviour
             if (timed)
             {
                 int total = Mathf.CeilToInt(timer.RemainingSeconds);
-                timeLimitText.text = $"제한 시간   <color=#E4EAEF><b>{total / 60:00}:{total % 60:00}</b></color>";
+                // 색 값은 MinigameTheme.TextBright 와 같은 무채색이다 (검정 테마).
+                timeLimitText.text = $"제한 시간   <color=#E9E9E9><b>{total / 60:00}:{total % 60:00}</b></color>";
             }
         }
         ((RectTransform)panel.transform).sizeDelta = new Vector2(CardWidth, timed ? CardHeight : CardHeightNoTimer);

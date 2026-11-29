@@ -17,7 +17,7 @@ using static UIKit;   // CreateLabel, PlaceTopLeft, AddRect ... (UIKit.cs)
 // 시나리오상 서류(사건 자료, 회의 기록, 계약서)나 사진(SD카드 속 현장 사진)은 글씨를 읽거나
 // 그림을 자세히 봐야 하는 자료라서, 작은 팝업이 아니라 전체 화면으로 봐야 한다.
 //
-// ===== 화면 (Figma "Screen / Document Viewer" - 청회색 테마) =====
+// ===== 화면 (Figma "Screen / Document Viewer" - 검정 테마) =====
 //   ▬ EVIDENCE · DOCUMENT                          [🔍 100% | 원래대로] [X]
 //   유류품 목록                                                          ESC
 //   ──────────────────────────────────────────────────────────────────────
@@ -86,10 +86,11 @@ public class DocumentViewerController : MonoBehaviour
 
     // ===== 색 =====
     // 공용 색은 UITheme.cs. 여기에는 이 화면의 넘김 화살표에만 쓰는 색만 둔다.
-    private static readonly Color ArrowFill    = UITheme.Hex(0x10161D, 0.85f);
-    private static readonly Color ArrowLineOff = UITheme.Hex(0x26303A);
-    private static readonly Color ChevronOn    = UITheme.Hex(0xC3D0DC);
-    private static readonly Color ChevronOff   = UITheme.Hex(0x3E4B57);
+    // 청회색에서 색기를 뺀 무채색 (밝기는 그대로라 대비는 예전과 같다).
+    private static readonly Color ArrowFill    = UITheme.Hex(0x151515, 0.85f);
+    private static readonly Color ArrowLineOff = UITheme.Hex(0x2F2F2F);
+    private static readonly Color ChevronOn    = UITheme.Hex(0xCECECE);
+    private static readonly Color ChevronOff   = UITheme.Hex(0x494949);
 
     // ===== 배치 (Figma 1440x1080 기준, 왼쪽 위가 0,0) =====
     private const float ScreenW = 1440f, ScreenH = 1080f;
@@ -151,6 +152,10 @@ public class DocumentViewerController : MonoBehaviour
     // 위에 다른 창(세이브 창 등)이 떠 있으면 그쪽 차례이므로 무시한다.
     private void Update()
     {
+        // 자료를 다 보고 창을 전부 닫았는지 지켜본다 (아래 "자료를 다 본 뒤의 한 줄").
+        // 뷰어가 닫혀 있을 때도 돌아야 하므로 아래 IsOpen 검사보다 먼저 둔다.
+        FlushAfterViewLine();
+
         if (!IsOpen || ModalStack.IsCoveredByOther(panel)) return;
         // 스페이스/엔터 = 다음 줄 읽기. 읽을 것이 없으면 아무 일도 일어나지 않는다.
         if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
@@ -203,6 +208,10 @@ public class DocumentViewerController : MonoBehaviour
         bool isPhoto = info.viewerType == ItemDatabase.ItemViewerType.Photo;
         string kicker = isPhoto ? "EVIDENCE  ·  PHOTO" : "EVIDENCE  ·  DOCUMENT";
         Show(info.displayName, info.description, sprites, kicker, isPhoto);
+
+        // ItemData.csv의 AfterViewLine 칸이 적혀 있으면, 이 자료를 다 보고 창을 전부 닫은 뒤에
+        // 대화창에 한 줄 띄운다 (Show()가 예약을 비우므로 그 다음에 적어 둔다).
+        ScheduleAfterViewLine(itemId, info.afterViewLine);
         return true;
     }
 
@@ -212,6 +221,11 @@ public class DocumentViewerController : MonoBehaviour
                      string kicker = "EVIDENCE  ·  DOCUMENT", bool photo = false)
     {
         if (panel == null) return;
+
+        // 아이템이 아닌 자료를 직접 띄우는 경우에는 예약된 한 줄이 남아 있으면 안 된다.
+        // (ShowItem은 Show를 부른 다음에 다시 예약한다)
+        pendingAfterViewLine = "";
+        pendingAfterViewItemId = "";
 
         fitWholePage = photo;
         pages.Clear();
@@ -243,6 +257,71 @@ public class DocumentViewerController : MonoBehaviour
     // 뷰어가 닫힐 때 발생. 조사 화면이 "자료를 다 본 뒤" 대사를 이어 붙일 때 쓴다
     // (InvestigationController.ScheduleCombineHint 참고).
     public event System.Action OnHidden;
+
+    // ---------------------------------------------------------------------------------
+    // 자료를 다 본 뒤의 한 줄 (ItemData.csv의 AfterViewLine 칸)
+    // ---------------------------------------------------------------------------------
+    // 자료를 펼쳐 본 뒤에 주인공이 "그럼 이제 어디를 봐야겠다"고 한마디 하는 장치다.
+    // 예) 회의실 사용 대장 -> "7,8,9월의 회의기록을 자료실에서 확인해보자."
+    //
+    // ===== 왜 OnHidden을 쓰지 않는가 =====
+    // 뷰어를 닫은 그 순간에는 **가방이 아직 열려 있다**. 가방에서 아이템을 고르고 [자료]를
+    // 눌러 펼친 것이니 당연한데, 그 위로 대화창을 띄우면 가방에 가려서 글이 보이지도 않고
+    // 클릭으로 넘길 수도 없다(가방은 ModalStack에 등록되어 대사 진행을 막는다).
+    // 그래서 닫히는 순간에 띄우지 않고 "띄울 줄"만 적어 두었다가, Update에서 창이 전부
+    // 닫히기를 기다렸다 띄운다. 조사 화면에서 바로 펼친 경우(가방 없이)에는 뷰어를 닫는
+    // 그 프레임에 바로 뜬다.
+    //
+    // ===== 한 번만 뜬다 =====
+    // 같은 자료를 다시 펼쳐 볼 때마다 또 뜨면, 가방을 둘러보는 내내 대화창이 끼어든다.
+    // 아이템 하나당 한 번만 띄우고, 새 게임을 시작하면 잊는다(ForgetAfterViewLines).
+    private string pendingAfterViewLine = "";
+    private string pendingAfterViewItemId = "";
+    private readonly HashSet<string> afterViewLineShown = new HashSet<string>();
+
+    private void ScheduleAfterViewLine(string itemId, string line)
+    {
+        if (string.IsNullOrWhiteSpace(line)) return;
+        if (afterViewLineShown.Contains(itemId ?? "")) return;   // 이미 띄웠다
+
+        pendingAfterViewLine = line;
+        pendingAfterViewItemId = itemId ?? "";
+    }
+
+    private void FlushAfterViewLine()
+    {
+        if (string.IsNullOrEmpty(pendingAfterViewLine)) return;
+
+        // 뷰어든 가방이든 창이 하나라도 떠 있으면 기다린다.
+        if (IsOpen || ModalStack.BlocksDialogue) return;
+
+        var inv = InvestigationController.Instance;
+        bool investigating = inv != null && inv.IsActive;
+
+        // 조사 중에 다른 조사 대사가 떠 있으면(예: 조합 힌트) 그쪽을 먼저 읽게 둔다.
+        if (investigating && inv.IsShowingTalkLine) return;
+
+        string line = pendingAfterViewLine;
+        pendingAfterViewLine = "";
+        // 실제로 띄우는 이 시점에 "띄웠다"고 적는다. 예약만 해두고 적어버리면, 띄우기 전에
+        // 예약이 지워지는 경우(다른 자료를 펼침 등)에 그 줄을 영영 못 보게 된다.
+        afterViewLineShown.Add(pendingAfterViewItemId);
+        pendingAfterViewItemId = "";
+
+        // 조사 중이면 조사 대사로 띄운다 - 클릭/스페이스로 닫으면 조사 화면이 그대로 이어진다.
+        // 조사 중이 아니면 본편 대화창에 한 줄 끼워 넣는다. 다음 클릭에서 본편 다음 줄로
+        // 넘어가고 대화창 모양도 되돌아간다(DialogueSystem.ShowNextSentence 참고).
+        if (investigating) inv.ShowExtraLine("", line);
+        else DialogueSystem.Instance?.ShowInvestigationLine("", line);
+    }
+
+    // 새 게임을 시작할 때 "이미 띄웠다" 기록을 잊는다 (GameFlowManager.ResetForNewGame).
+    public void ForgetAfterViewLines()
+    {
+        afterViewLineShown.Clear();
+        pendingAfterViewLine = "";
+        pendingAfterViewItemId = "";
+    }
 
     // ---------------------------------------------------------------------------------
     // 읽어 내려가기 / 돋보기 (확대 · 축소)
@@ -683,7 +762,7 @@ public class DocumentViewerController : MonoBehaviour
         var viewImg = viewGo.GetComponent<Image>();
         viewImg.color = UITheme.Surface;
         viewImg.raycastTarget = false;   // 그림 밖 빈 곳을 누르면 뒤의 검은 막이 받아서 닫힌다
-        AddBorder(pageViewport, UITheme.Divider, 1f);
+        AddBorder(pageViewport, UITheme.Divider);
 
         // ===== 자료 그림 =====
         // 칸 가운데에 놓고, 크기는 자료를 띄울 때 ApplyPageSize가 비율에 맞춰 정한다.
@@ -780,7 +859,7 @@ public class DocumentViewerController : MonoBehaviour
         PlaceTopLeft(rt, x, y, ArrowW, ArrowH);
         var bg = go.GetComponent<Image>();
         bg.color = ArrowFill;
-        var border = AddBorder(rt, UITheme.LineStrong, 1f);
+        var border = AddBorder(rt, UITheme.LineStrong);
 
         // 꺾쇠 ‹ › 를 짧은 선 두 개로
         float dir = left ? -1f : 1f;

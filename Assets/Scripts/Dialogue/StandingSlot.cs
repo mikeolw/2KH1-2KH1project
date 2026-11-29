@@ -71,6 +71,9 @@ public class StandingSlot : MonoBehaviour
         // (CSV에서 여러 줄 연속으로 같은 표정을 지정해도 깜빡이지 않게 하기 위함)
         if (CurrentFileName == fileName && image.sprite != null) return;
 
+        // 선화 벌이 바뀌었을 때 같은 이름으로 다시 불러올 수 있게 기억해 둔다 (Reload 참고).
+        lastScreen = screen;
+
         Sprite sprite = IllustLoader.LoadStanding(fileName);
         if (sprite == null)
         {
@@ -111,6 +114,24 @@ public class StandingSlot : MonoBehaviour
     // StageController가 자리를 만들 때(왼쪽/가운데/오른쪽) 넣어준다.
     [HideInInspector]
     public Vector2 fallbackPosition;
+
+    // 마지막으로 Show에 넘어온 배경 이름. Reload가 같은 조건으로 다시 부르는 데 쓴다.
+    private string lastScreen;
+
+    // ===== 같은 그림을 다시 불러온다 =====
+    // 종이질감 연출을 켜고 끌 때 쓴다. 그림 이름은 그대로지만 찾는 폴더(선화 벌)가
+    // 달라지기 때문에, 캐릭터가 바뀌지 않아도 다시 불러와야 그림이 바뀐다.
+    //
+    // Show()는 "같은 이름이면 아무것도 안 한다"로 시작하므로, 그 조건을 풀어 주려고
+    // CurrentFileName을 잠시 비운 뒤 부른다.
+    public void Reload()
+    {
+        if (image == null || string.IsNullOrEmpty(CurrentFileName)) return;
+
+        string again = CurrentFileName;
+        CurrentFileName = null;
+        Show(again, lastScreen);
+    }
 
     // 이 자리를 비운다(캐릭터 퇴장).
     public void Hide()

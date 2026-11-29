@@ -15,11 +15,11 @@ public class UIManager : MonoBehaviour
     public GameObject inventoryPanel;   // 가방 UI
     public GameObject photoPanel;       // 사진 앨범 UI
     public GameObject phonePanel;       // 핸드폰 UI
-    public GameObject notePanel;        // 조사기록 메모장 UI
     public GameObject settingsPanel;    // 설정 UI
+    // 수첩(메모장) 패널은 없앴다. 씬의 NotePanel 오브젝트와 퀵바의 Btn_Note 버튼은
+    // 씬 파일을 고치지 않고 GameBootstrap이 꺼둔다(HideLegacyPlaceholders 참고).
 
     [Header("효과음")]
-    public AudioClip noteOpenSfx;       // 노트(조사기록) 패널을 열 때 재생되는 효과음 (Sounds/SFX/ 폴더 참고)
     public AudioClip phoneOpenSfx;      // 핸드폰 패널을 열 때 재생되는 효과음
     // (소리는 AudioManager.PlaySfx로 낸다 - 효과음 볼륨 설정을 자동으로 따른다)
 
@@ -34,12 +34,11 @@ public class UIManager : MonoBehaviour
         // 시작할 때 모든 팝업 닫기
         CloseAllPanels();
 
-        // ===== Esc: 열려 있는 퀵바 창(수첩/핸드폰/가방/카메라/설정)을 닫는다 =====
+        // ===== Esc: 열려 있는 퀵바 창(핸드폰/가방/카메라/설정)을 닫는다 =====
         // Esc는 ModalStack이 "가장 나중에 열린 창" 하나에만 보낸다. 그래서 가방 위에 자료 뷰어가
         // 떠 있으면 뷰어만 닫히고, 세이브 창이 떠 있으면 아무것도 닫히지 않는다 (ModalStack.cs 참고).
         ModalStack.Register(inventoryPanel, CloseAllPanels);
         ModalStack.Register(photoPanel, CloseAllPanels);
-        ModalStack.Register(notePanel, CloseAllPanels);
         ModalStack.Register(settingsPanel, CloseAllPanels);
         // 핸드폰은 앱 화면/전화 걸기 중이면 메인 메뉴로 돌아가기만 한다 (PhonePanelUI.HandleEscape).
         ModalStack.Register(phonePanel, () =>
@@ -52,12 +51,13 @@ public class UIManager : MonoBehaviour
     public void ToggleInventory() => TogglePanel(inventoryPanel);
     public void TogglePhoto() => TogglePanel(photoPanel);
 
-    // ===== 카메라 작동 (가방에서만 쓸 수 있다) =====
-    // 예전에는 플레이 화면 하단 퀵바의 카메라 버튼(Btn_Photo -> TogglePhoto)으로 언제든 열 수
-    // 있었다. 지금은 가방에서 카메라를 고르고 [작동하기]를 눌러야만 열리도록 바꿨다
-    // (InventoryPanelUI.OnOperateClicked가 이 함수를 부른다). 퀵바의 버튼은 GameBootstrap이 숨긴다.
-    // 그래서 카메라를 줍기 전에는 카메라 기능을 쓸 수 없다.
+    // ===== 카메라 화면 열기 (지금은 부르는 곳이 없다) =====
+    // 예전에는 플레이 화면 하단 퀵바의 카메라 버튼(Btn_Photo -> TogglePhoto)으로 열었고,
+    // 그 뒤에는 가방의 [작동하기] 버튼이 이 함수를 불렀다. 지금은 두 길이 다 없다 -
+    // 퀵바 버튼은 GameBootstrap이 숨기고, [작동하기] 버튼은 없앴다. 카메라 사진은
+    // 가방에서 "SD카드를 꽂은 카메라"를 [자세히 보기]로 펼쳐서 본다.
     //
+    // 함수는 남겨 둔다. 사진 앨범 화면(photoPanel)을 다시 쓰기로 하면 이 함수를 부르면 된다.
     // TogglePhoto()와 달리 "켜기만" 한다. 가방 화면을 닫고 카메라 화면을 띄운다.
     public void OpenCamera()
     {
@@ -77,34 +77,24 @@ public class UIManager : MonoBehaviour
         TogglePanel(phonePanel);
         if (willOpen) AudioManager.PlaySfx(phoneOpenSfx);
     }
-    public void ToggleNote()
-    {
-        if (!IsNoteUnlocked) return;    // 아직 메모장을 줍지 않았다
-        bool willOpen = !notePanel.activeSelf;
-        TogglePanel(notePanel);
-        if (willOpen) AudioManager.PlaySfx(noteOpenSfx);
-    }
 
     // ---------------------------------------------------------------------------------
-    // 수첩 / 핸드폰 잠금
+    // 핸드폰 잠금
     // ---------------------------------------------------------------------------------
     // ===== 왜 잠그는가? =====
-    // 게임을 켜자마자 수첩과 핸드폰을 열 수 있으면, #01 사무실 조사에서 그 둘을 "발견하는"
+    // 게임을 켜자마자 핸드폰을 열 수 있으면, #01 사무실 조사에서 그것을 "발견하는"
     // 장면의 의미가 없어진다. 그래서 주인공이 실제로 그 물건을 손에 넣기 전까지는 퀵바에서
     // 버튼 자체를 숨기고(QuickBarStyler), 혹시 다른 경로로 열리더라도 여기서 막는다.
     //
     // ===== 판정 기준을 "아이템 소지"로 잡은 이유 =====
     // 가방에 들어온 아이템 목록은 세이브에 그대로 저장된다(SaveData.acquiredItemIds).
     // 그래서 따로 저장할 값을 늘리지 않아도, 불러오기 한 판에서도 잠금 상태가 알아서 맞는다.
-    // "그 오브젝트를 눌러봤는가"로 판정하면 그 기록은 저장되지 않아서, 불러오기만 하면
-    // 다시 잠겨버린다(InvestigationController.inspectedHotspots는 저장 대상이 아니다).
+    // "그 오브젝트를 눌러봤는가"(InvestigationController.inspectedHotspots)로 판정할 수도 있지만,
+    // 그쪽은 조사 화면 안에서만 의미가 있는 기록이라 가방 쪽이 더 단순하고 확실하다.
+    // (그 기록도 세이브에는 함께 저장된다 - SaveData.inspectedHotspots)
     //
-    // 두 물건 모두 #01 사무실(BG_01_MyDesk)의 조사 오브젝트에서 얻는다.
-    public const string NoteUnlockItemId = "notepad_pen";          // 메모장과 볼펜
+    // #01 사무실(BG_01_MyDesk)의 조사 오브젝트에서 얻는다.
     public const string PhoneUnlockItemId = "01_mydesk_cellphone"; // 핸드폰
-
-    public static bool IsNoteUnlocked =>
-        InventoryManager.Instance != null && InventoryManager.Instance.HasItem(NoteUnlockItemId);
 
     public static bool IsPhoneUnlocked =>
         InventoryManager.Instance != null && InventoryManager.Instance.HasItem(PhoneUnlockItemId);
@@ -135,19 +125,18 @@ public class UIManager : MonoBehaviour
             new GameObject("SettingsPanel").AddComponent<SettingsPanelUI>();
         }
 
-        // 다른 팝업(가방/수첩 등)이 열려 있으면 닫고 설정만 보여준다.
+        // 다른 팝업(가방/핸드폰 등)이 열려 있으면 닫고 설정만 보여준다.
         CloseAllPanels();
         SettingsPanelUI.Instance.Open();
     }
 
-    // 조사기록/인벤토리/사진첩/핸드폰/설정 팝업 중 하나라도 열려있는지 여부.
+    // 인벤토리/사진첩/핸드폰/설정 팝업 중 하나라도 열려있는지 여부.
     // DialogueSystem이 대사 넘기기 클릭을 처리하기 전에 이 값을 확인해서, 모달 바깥을
     // 클릭했을 때 그 클릭이 뒤에 있는 대사창 등 다른 스크립트로 새어나가지 않게 막는다.
     public bool IsAnyPanelOpen =>
         (inventoryPanel && inventoryPanel.activeSelf) ||
         (photoPanel && photoPanel.activeSelf) ||
         (phonePanel && phonePanel.activeSelf) ||
-        (notePanel && notePanel.activeSelf) ||
         (settingsPanel && settingsPanel.activeSelf) ||
         (SettingsPanelUI.Instance != null && SettingsPanelUI.Instance.IsOpen);
 
@@ -163,7 +152,6 @@ public class UIManager : MonoBehaviour
         if (inventoryPanel) inventoryPanel.SetActive(false);
         if (photoPanel) photoPanel.SetActive(false);
         if (phonePanel) phonePanel.SetActive(false);
-        if (notePanel) notePanel.SetActive(false);
         if (settingsPanel) settingsPanel.SetActive(false);
     }
 }

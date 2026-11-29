@@ -73,7 +73,16 @@ public class AspectRatioKeeper : MonoBehaviour
     {
         SetupCanvases();
         ApplyAspect();
+
+        // 첫 프레임에도 한 번 맞춰 준다. 씬이 막 열린 시점에는 캔버스 배율이 아직
+        // 계산되지 않아서, 그 전에 만들어진 도트 테두리들이 보정 없이 깔려 있다.
+        dotRefreshCountdown = 1;
     }
+
+    // 도트 테두리 배율을 몇 프레임 뒤에 다시 계산할지. 0이면 할 일 없음.
+    // ApplyAspect 직후에는 아직 CanvasScaler가 새 배율을 계산하지 않았기 때문에
+    // 한 프레임 기다려야 한다 (아래 Update 주석 참고).
+    private int dotRefreshCountdown;
 
     private void Update()
     {
@@ -82,6 +91,22 @@ public class AspectRatioKeeper : MonoBehaviour
         if (Screen.width != lastScreenWidth || Screen.height != lastScreenHeight)
         {
             ApplyAspect();
+            dotRefreshCountdown = 1;
+        }
+
+        // ===== 도트 테두리 배율 다시 계산 =====
+        // 캔버스 배율(Canvas.scaleFactor)이 바뀌면 도트 한 칸이 화면에서 차지하는 픽셀 수도
+        // 바뀌므로, 정수로 떨어지게 하는 보정값을 다시 계산해야 한다
+        // (UIKit.DotPixelMultiplier 주석에 왜 필요한지 적어 두었다).
+        //
+        // 한 프레임 기다리는 이유: CanvasScaler는 Update가 아니라 화면을 그리기 직전
+        // (Canvas.willRenderCanvases)에 배율을 다시 계산한다. ApplyAspect로 카메라 영역을
+        // 바꾼 직후에 읽으면 아직 예전 배율이 들어 있다. 다음 프레임의 Update에서는
+        // 새 배율이 확실히 들어 있다.
+        if (dotRefreshCountdown > 0)
+        {
+            dotRefreshCountdown--;
+            if (dotRefreshCountdown == 0) UIKit.RefreshDotSprites();
         }
     }
 

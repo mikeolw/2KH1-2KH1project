@@ -7,23 +7,25 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 // =====================================================================================
-// 미니게임 화면 공통 모양 (청회색 테마)
+// 미니게임 화면 공통 모양 (검정 테마)
 // =====================================================================================
 // 미션 카드(MinigameController), 타임어택 타이머(TimeAttackController), 타이밍 클릭,
 // 금고 키패드, 복도 감시가 같은 색/테두리/버튼을 쓰도록 모아 둔다.
 // 색은 선택지 화면(ChoicePanelStyle)·자료 뷰어와 같은 값이다.
 public static class MinigameTheme
 {
-    public static readonly Color Accent     = Hex(0x8FA4B7);
-    public static readonly Color Text       = Hex(0xD2DAE1);
-    public static readonly Color TextBright = Hex(0xE4EAEF);
-    public static readonly Color TextDim    = Hex(0x8C9AA6);
-    public static readonly Color Line       = Hex(0x34414D);
+    // UITheme과 같은 무채색 단계다 (청회색에서 색기를 뺐고, 밝기는 그대로 둬서 대비가 유지된다).
+    public static readonly Color Accent     = Hex(0xA1A1A1);
+    public static readonly Color Text       = Hex(0xD9D9D9);
+    public static readonly Color TextBright = Hex(0xE9E9E9);
+    public static readonly Color TextDim    = Hex(0x989898);
+    public static readonly Color Line       = Hex(0x3F3F3F);
     // Linear 색 공간에서는 반투명 알파가 생각보다 훨씬 비쳐 보여서(0.96도 뒤 배경이 번진다) 카드/버튼은 불투명으로 둔다.
-    public static readonly Color Fill       = Hex(0x10161D);
-    public static readonly Color ButtonFill = Hex(0x18222D);   // 카드 위 버튼은 카드보다 한 단계 밝게
-    public static readonly Color ButtonHover = Hex(0x22303D);
-    public static readonly Color Well       = Hex(0x0A0D10);                              // 입력칸 등 움푹한 곳
+    public static readonly Color Fill       = Hex(0x151515);
+    public static readonly Color ButtonFill = Hex(0x212121);   // 카드 위 버튼은 카드보다 한 단계 밝게
+    public static readonly Color ButtonHover = Hex(0x2E2E2E);
+    public static readonly Color Well       = Hex(0x0D0D0D);                              // 입력칸 등 움푹한 곳
+    // 성공/실패 신호는 검정 테마와 상관없이 색으로 알려 줘야 하므로 빨강·초록을 그대로 둔다.
     public static readonly Color Danger     = Hex(0xE25A4F);
     public static readonly Color Ok         = Hex(0x6FCF97);
 
@@ -76,25 +78,11 @@ public static class MinigameTheme
         return text;
     }
 
-    // 얇은 테두리 4개. 마우스 올림 때 색을 바꾸려고 돌려준다.
-    public static Image[] AddBorder(RectTransform rt, Color color, float width = 1f)
+    // 테두리. 미니게임도 창·버튼과 같은 도트(픽셀아트) 테두리를 쓴다 - UIKit.PixelOutline 참고.
+    // 마우스 올림 때 색을 바꾸려고 배열로 돌려준다 (길이 1).
+    public static Image[] AddBorder(RectTransform rt, Color color, float width = UIKit.DotUnit)
     {
-        var lines = new Image[4];
-        for (int i = 0; i < 4; i++)
-        {
-            var line = AddImage(rt, "Border" + i, color);
-            var lrt = line.rectTransform;
-            switch (i)
-            {
-                case 0: lrt.anchorMin = new Vector2(0, 1); lrt.anchorMax = new Vector2(1, 1); lrt.pivot = new Vector2(0.5f, 1); lrt.sizeDelta = new Vector2(0, width); break;
-                case 1: lrt.anchorMin = new Vector2(0, 0); lrt.anchorMax = new Vector2(1, 0); lrt.pivot = new Vector2(0.5f, 0); lrt.sizeDelta = new Vector2(0, width); break;
-                case 2: lrt.anchorMin = new Vector2(0, 0); lrt.anchorMax = new Vector2(0, 1); lrt.pivot = new Vector2(0, 0.5f); lrt.sizeDelta = new Vector2(width, 0); break;
-                default: lrt.anchorMin = new Vector2(1, 0); lrt.anchorMax = new Vector2(1, 1); lrt.pivot = new Vector2(1, 0.5f); lrt.sizeDelta = new Vector2(width, 0); break;
-            }
-            lrt.anchoredPosition = Vector2.zero;
-            lines[i] = line;
-        }
-        return lines;
+        return UIKit.AddBorder(rt, color, width);
     }
 
     // 카드 바탕: 어두운 면 + 테두리 + 위쪽 강조선.
@@ -102,9 +90,9 @@ public static class MinigameTheme
     {
         var bg = card.GetComponent<Image>();
         if (bg == null) bg = card.gameObject.AddComponent<Image>();
-        bg.sprite = null;
-        bg.type = Image.Type.Simple;
         bg.color = Fill;
+        // 바탕 모서리도 테두리와 똑같이 계단으로 깎는다 (UIKit.MakePixelBox)
+        UIKit.MakePixelBox(bg);
         AddBorder(card, Line);
         var top = AddImage(card, "TopAccent", Accent);
         var trt = top.rectTransform;
@@ -118,6 +106,8 @@ public static class MinigameTheme
     {
         var img = AddImage(parent, name, ButtonFill);
         img.raycastTarget = true;
+        // 바탕 모서리도 테두리와 똑같이 계단으로 깎는다 (UIKit.MakePixelBox)
+        UIKit.MakePixelBox(img);
         var rt = Center(img.rectTransform, size, pos);
 
         var button = img.gameObject.AddComponent<Button>();
@@ -142,9 +132,9 @@ public static class MinigameTheme
         if (button == null) return;
         var img = button.GetComponent<Image>();
         if (img == null) img = button.gameObject.AddComponent<Image>();
-        img.sprite = null;
-        img.type = Image.Type.Simple;
         img.color = ButtonFill;
+        // 바탕 모서리도 테두리와 똑같이 계단으로 깎는다 (UIKit.MakePixelBox)
+        UIKit.MakePixelBox(img);
         button.targetGraphic = img;
         button.transition = Selectable.Transition.None;
         var nav = button.navigation; nav.mode = Navigation.Mode.None; button.navigation = nav;

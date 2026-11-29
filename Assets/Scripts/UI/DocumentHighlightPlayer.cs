@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -75,7 +75,8 @@ public class DocumentHighlightPlayer : MonoBehaviour
     private int index = -1;                    // 지금 읽고 있는 칸 (-1이면 아직 시작 전)
     private Coroutine running;
     private bool typing;                       // 글자가 찍히는 중
-    private string fullText = "";
+    private string fullText = "";       // 드라이브 CSV에 적힌 원문
+    private string wrappedText = "";    // 말풍선 폭에 맞춰 줄바꿈을 다시 잡은 것 (SpeechBubble.Rewrap)
     private bool bubbleWanted;                 // 지금 줄의 말풍선을 띄워야 하는가 (칸 밖이라 잠시 숨겨도 true)
 
     // 뷰어가 "지금 누르면 닫을까, 다음 줄로 갈까, 다음 장으로 갈까"를 판단할 때 쓴다
@@ -174,7 +175,7 @@ public class DocumentHighlightPlayer : MonoBehaviour
             yield break;
         }
         ShowBubbleAt(i, spot.speaker);
-        yield return StartCoroutine(TypeOut(fullText));
+        yield return StartCoroutine(TypeOut(wrappedText));
     }
 
     private IEnumerator TypeOut(string text)
@@ -207,7 +208,7 @@ public class DocumentHighlightPlayer : MonoBehaviour
             if (spot.HasText)
             {
                 ShowBubbleAt(index, spot.speaker);
-                bubbleText.text = spot.text;
+                bubbleText.text = wrappedText;
                 if (bubbleArrow != null) bubbleArrow.gameObject.SetActive(true);
             }
             else if (index < spots.Count - 1)
@@ -331,9 +332,14 @@ public class DocumentHighlightPlayer : MonoBehaviour
 
         // ----- 크기 (본편 말풍선과 같은 글자·여백·폭) -----
         SpeechBubble.CopyTextStyle(bubbleText, bubbleName, bubbleArrow);
-        bubbleText.text = fullText;                       // 다 나왔을 때 크기로 미리 잡는다
+
+        // 줄바꿈도 본편 말풍선과 똑같이 어절 단위로 다시 잡는다 (SpeechBubble.Rewrap).
+        // 글꼴을 입힌 뒤에 재야 폭이 맞으므로 CopyTextStyle 다음에 둔다.
+        wrappedText = SpeechBubble.Rewrap(bubbleText, fullText, SpeechBubble.MaxTextWidth);
+
+        bubbleText.text = wrappedText;                    // 다 나왔을 때 크기로 미리 잡는다
         bubbleText.ForceMeshUpdate();
-        Vector2 pref = bubbleText.GetPreferredValues(fullText, SpeechBubble.MaxTextWidth, 0f);
+        Vector2 pref = bubbleText.GetPreferredValues(wrappedText, SpeechBubble.MaxTextWidth, 0f);
         float textW = Mathf.Min(SpeechBubble.MaxTextWidth, Mathf.Ceil(pref.x) + 2f);
         float w = Mathf.Max(SpeechBubble.MinBodyWidth, textW + SpeechBubble.PadX * 2f);
         float textH = Mathf.Ceil(pref.y);
@@ -376,6 +382,6 @@ public class DocumentHighlightPlayer : MonoBehaviour
         if (index < 0 || index >= spots.Count) return;
         string shown = bubbleText.text;
         ShowBubbleAt(index, spots[index].speaker);
-        bubbleText.text = typing ? shown : fullText;
+        bubbleText.text = typing ? shown : wrappedText;
     }
 }

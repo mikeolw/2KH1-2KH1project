@@ -4,21 +4,22 @@ using TMPro;
 using static UIKit;   // CreateText, PlaceTopLeft, AddRect, Stretch ... (UIKit.cs)
 
 // =====================================================================================
-// 퀵바(수첩/휴대폰/가방/설정) 버튼 모양 - Figma "QuickButton" 디자인을 씬 버튼에 입힌다
+// 퀵바(휴대폰/가방/설정) 버튼 모양 - Figma "QuickButton" 디자인을 씬 버튼에 입힌다
 // =====================================================================================
-// 씬의 QuickBarPanel 버튼들(Btn_Note 등)은 흰 기본 버튼에 영어 글자만 있는 상태다.
+// 씬의 QuickBarPanel 버튼들(Btn_Phone 등)은 흰 기본 버튼에 영어 글자만 있는 상태다.
 // 씬 파일을 고치면 팀원끼리 충돌이 잦으므로(GameBootstrap 주석 참고) 게임이 시작될 때
-// 코드로 모양만 바꾼다. 버튼의 onClick(UIManager.ToggleNote 등)은 그대로 둔다.
+// 코드로 모양만 바꾼다. 버튼의 onClick(UIManager.TogglePhone 등)은 그대로 둔다.
 //
 // ===== 모양 (Figma QuickButton 컴포넌트) =====
-//   Default : 84x84 어두운 칸 + 얇은 청회색 테두리 + 선 아이콘. 이름은 숨김.
-//   Hover   : 테두리/아이콘이 밝아지고 칸 아래에 이름(수첩/휴대폰/...)이 나타남.
+//   Default : 84x84 어두운 칸 + 얇은 회색 테두리 + 선 아이콘. 이름은 숨김.
+//   Hover   : 테두리/아이콘이 밝아지고 칸 아래에 이름(휴대폰/가방/...)이 나타남.
 //   Active  : 그 버튼이 여는 패널이 열려 있는 동안 아이콘 아래에 짧은 밝은 막대.
-//   숫자    : 수첩/가방 아이콘 오른쪽 위에, 그 창을 마지막으로 연 뒤 새로 생긴 메모/아이템 개수
+//   숫자    : 가방 아이콘 오른쪽 위에, 그 창을 마지막으로 연 뒤 새로 생긴 아이템 개수
 //             (NewContentTracker). 창을 열면 사라진다.
 //
-// 그림: Assets/Resources/Illusts/UI/QuickBar/ (QuickButton_Box, Icon_Note, Icon_Phone,
+// 그림: Assets/Resources/Illusts/UI/QuickBar/ (QuickButton_Box, Icon_Phone,
 // Icon_Inven, Icon_Settings). 전부 흰색 128px이라 Image.color로 색을 입힌다.
+// (Icon_Note.png는 수첩 기능을 없애면서 쓰지 않게 됐다 - 그림은 남아 있다)
 // 테두리 그림이 없으면 모양을 바꾸지 않고 예전 버튼을 그대로 둔다.
 public class QuickBarStyler : MonoBehaviour
 {
@@ -31,41 +32,40 @@ public class QuickBarStyler : MonoBehaviour
     // 칸 불투명도는 Figma 값(0.78 / 0.92)을 Linear 색 공간에 맞게 보정한 값이다.
     // 이 프로젝트는 Linear라서 반투명이 Figma보다 훨씬 옅게 섞인다(흰 배경 위에서 회색으로 뜸).
     // 보정식: a' = 1 - srgbToLinear(1 - a)
-    internal static readonly Color BoxColor = new Color(0x12 / 255f, 0x19 / 255f, 0x20 / 255f, 0.96f);
-    internal static readonly Color BoxHoverColor = new Color(0x1A / 255f, 0x23 / 255f, 0x2D / 255f, 0.99f);
-    internal static readonly Color StrokeColor = new Color32(0x39, 0x47, 0x54, 0xFF);
-    internal static readonly Color StrokeHoverColor = new Color32(0x8F, 0xA4, 0xB7, 0xFF);
-    internal static readonly Color IconColor = new Color32(0xA9, 0xBA, 0xC9, 0xFF);
-    internal static readonly Color IconHoverColor = new Color32(0xEE, 0xF3, 0xF7, 0xFF);
-    internal static readonly Color LabelColor = new Color32(0xD9, 0xE3, 0xEB, 0xFF);
-    internal static readonly Color BadgeColor = new Color32(0xD9, 0xE3, 0xEB, 0xFF);       // 밝은 청회색 동그라미
-    internal static readonly Color BadgeTextColor = new Color32(0x12, 0x19, 0x20, 0xFF);   // 어두운 숫자
+    // 색 값은 Figma 청회색에서 색기를 뺀 무채색이다 (밝기는 그대로라 대비는 같다).
+    internal static readonly Color BoxColor = new Color(0x18 / 255f, 0x18 / 255f, 0x18 / 255f, 0.96f);
+    internal static readonly Color BoxHoverColor = new Color(0x22 / 255f, 0x22 / 255f, 0x22 / 255f, 0.99f);
+    internal static readonly Color StrokeColor = new Color32(0x45, 0x45, 0x45, 0xFF);
+    internal static readonly Color StrokeHoverColor = new Color32(0xA1, 0xA1, 0xA1, 0xFF);
+    internal static readonly Color IconColor = new Color32(0xB7, 0xB7, 0xB7, 0xFF);
+    internal static readonly Color IconHoverColor = new Color32(0xF2, 0xF2, 0xF2, 0xFF);
+    internal static readonly Color LabelColor = new Color32(0xE1, 0xE1, 0xE1, 0xFF);
+    internal static readonly Color BadgeColor = new Color32(0xE1, 0xE1, 0xE1, 0xFF);       // 밝은 회색 동그라미
+    internal static readonly Color BadgeTextColor = new Color32(0x18, 0x18, 0x18, 0xFF);   // 어두운 숫자
     private const float BadgeSize = 30f;
 
     // 씬 버튼 이름 -> (아이콘 파일, 이름표)
     private static readonly (string button, string icon, string label)[] Buttons =
     {
-        ("Btn_Note", "Icon_Note", "수첩"),
         ("Btn_Phone", "Icon_Phone", "휴대폰"),
         ("Btn_Inventory", "Icon_Inven", "가방"),
         ("Btn_Settings", "Icon_Settings", "설정"),
     };
 
     // ----- 잠겨 있는 버튼 -----
-    // 수첩과 휴대폰은 #01 사무실 조사에서 그 물건을 줍기 전까지 아예 숨긴다
-    // (잠금 조건은 UIManager.IsNoteUnlocked / IsPhoneUnlocked 참고).
+    // 휴대폰은 #01 사무실 조사에서 그 물건을 줍기 전까지 아예 숨긴다
+    // (잠금 조건은 UIManager.IsPhoneUnlocked 참고).
+    // 수첩 버튼(Btn_Note)은 기능 자체가 없어져서 GameBootstrap이 통째로 꺼둔다.
     // 버튼을 끄면 HorizontalLayoutGroup이 남은 버튼을 자동으로 당겨 빈자리를 메우므로,
     // 잠긴 칸이 구멍으로 보이지 않는다(퀵바의 카메라 버튼을 숨긴 것과 같은 방식).
     //
     // 모양 입히기(Apply)가 그림이 없어 중간에 멈추더라도 잠금은 걸려야 하므로,
     // 버튼을 찾아두는 일은 Apply와 따로 한다.
-    private GameObject noteButton, phoneButton;
+    private GameObject phoneButton;
 
     private void Start()
     {
-        var noteT = transform.Find("Btn_Note");
         var phoneT = transform.Find("Btn_Phone");
-        noteButton = noteT != null ? noteT.gameObject : null;
         phoneButton = phoneT != null ? phoneT.gameObject : null;
 
         Apply();
@@ -81,7 +81,6 @@ public class QuickBarStyler : MonoBehaviour
 
     private void ApplyLocks()
     {
-        SetButtonVisible(noteButton, UIManager.IsNoteUnlocked);
         SetButtonVisible(phoneButton, UIManager.IsPhoneUnlocked);
     }
 
@@ -93,6 +92,8 @@ public class QuickBarStyler : MonoBehaviour
 
     private void Apply()
     {
+        // 테두리는 이제 코드로 그리지만(StyleButton 참고), 아이콘 그림들이 같은 폴더에
+        // 있으므로 이 한 장으로 "퀵바 그림 폴더가 있는지"를 확인한다.
         var box = Resources.Load<Sprite>(SpriteFolder + "QuickButton_Box");
         if (box == null)
         {
@@ -122,7 +123,7 @@ public class QuickBarStyler : MonoBehaviour
                 Debug.LogWarning("[QuickBarStyler] 아이콘 그림이 없어 이 버튼은 예전 모양 그대로 둡니다: " + iconName);
                 continue;
             }
-            StyleButton(t.gameObject, box, icon, label, PanelFor(buttonName), BadgeKindFor(buttonName));
+            StyleButton(t.gameObject, icon, label, PanelFor(buttonName), BadgeKindFor(buttonName));
         }
     }
 
@@ -133,7 +134,6 @@ public class QuickBarStyler : MonoBehaviour
         if (ui == null) return null;
         switch (buttonName)
         {
-            case "Btn_Note": return ui.notePanel;
             case "Btn_Phone": return ui.phonePanel;
             case "Btn_Inventory": return ui.inventoryPanel;
             default: return null;
@@ -145,13 +145,12 @@ public class QuickBarStyler : MonoBehaviour
     {
         switch (buttonName)
         {
-            case "Btn_Note": return NewContentTracker.Kind.Note;
             case "Btn_Inventory": return NewContentTracker.Kind.Item;
             default: return null;
         }
     }
 
-    private static void StyleButton(GameObject go, Sprite box, Sprite icon, string label, GameObject panel, NewContentTracker.Kind? badgeKind)
+    private static void StyleButton(GameObject go, Sprite icon, string label, GameObject panel, NewContentTracker.Kind? badgeKind)
     {
         var le = go.GetComponent<LayoutElement>();
         if (le == null) le = go.AddComponent<LayoutElement>();
@@ -171,8 +170,18 @@ public class QuickBarStyler : MonoBehaviour
         var button = go.GetComponent<Button>();
         if (button != null) button.transition = Selectable.Transition.None;   // 색은 아래 QuickButtonView가 직접 바꾼다
 
-        // 테두리
-        var frame = NewImage("Frame", go.transform, box, StrokeColor);
+        // 바탕 모서리도 테두리와 똑같이 계단으로 깎는다.
+        // (바탕을 네모로 두면 깎인 테두리 밖으로 네모 귀퉁이가 삐져나온다)
+        if (bg != null) UIKit.MakePixelBox(bg);
+
+        // 테두리: 창·버튼과 같은 도트(픽셀아트) 선.
+        // 예전에는 QuickButton_Box 그림을 썼는데 모서리가 매끈하게 둥글고 경계가
+        // 반투명이라 도트 글꼴 옆에서 그 부분만 겉돌았다. 코드로 만든 계단 테두리로 바꾼다.
+        var frame = NewImage("Frame", go.transform,
+                             UIKit.PixelFrameSprite(UIKit.DotCut, UIKit.DotUnit), StrokeColor);
+        // 캔버스 배율까지 감안해 입힌다 (UIKit.DotPixelMultiplier 설명 참고).
+        UIKit.ApplyDotSprite(frame, frame.sprite, UIKit.DotUnit);
+        frame.preserveAspect = false;
         Stretch(frame.rectTransform);
 
         // 아이콘

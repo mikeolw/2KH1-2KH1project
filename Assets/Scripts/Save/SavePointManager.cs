@@ -130,12 +130,6 @@ public class SavePointManager : MonoBehaviour
             acquiredItemIds = InventoryManager.Instance != null
                 ? InventoryManager.Instance.GetAcquiredItemList()
                 : new System.Collections.Generic.List<string>(),
-            noteEntryIds = NoteManager.Instance != null
-                ? NoteManager.Instance.GetRecordedEntryList()
-                : new System.Collections.Generic.List<string>(),
-            noteAutoEntries = NoteManager.Instance != null
-                ? NoteManager.Instance.GetAutoEntryDefinitions()
-                : new System.Collections.Generic.List<SavedAutoNote>(),
             revealedHighlights = DocumentHighlights.ExportProgress(),
             inspectedHotspots = InvestigationController.ExportInspected()
         };
@@ -172,18 +166,10 @@ public class SavePointManager : MonoBehaviour
         LastSavePointId = data.chapterId;
         CanSave = !string.IsNullOrEmpty(data.scenarioCsv);
 
-        // 가방과 조사기록도 되돌린다.
+        // 가방도 되돌린다. (예전에는 수첩 기록도 함께 되돌렸다 - 수첩 기능을 없애면서 빠졌다.)
         if (InventoryManager.Instance != null && data.acquiredItemIds != null)
         {
             InventoryManager.Instance.RestoreItems(data.acquiredItemIds);
-        }
-        if (NoteManager.Instance != null && data.noteEntryIds != null)
-        {
-            // 자동 메모의 정의를 먼저 되살린 뒤에 목록을 복원해야 한다.
-            // 순서가 바뀌면 EntryId만 복원되고 본문이 없어서 그 메모들이 사라진다.
-            // (예전 세이브 파일에는 이 칸이 없어 빈 목록이 오는데, 그래도 안전하게 처리한다.)
-            NoteManager.Instance.RestoreAutoEntryDefinitions(data.noteAutoEntries);
-            NoteManager.Instance.RestoreEntries(data.noteEntryIds);
         }
 
         // 자료 뷰어에서 이미 그어진 형광펜도 되돌린다 (다시 펼쳐도 독백이 또 나오지 않게).

@@ -2,10 +2,10 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // =====================================================================================
-// 핸드폰 속 내용 (통화기록 / 문자 / 연락처 / 이메일 / 인터넷 / 라디오)
+// 핸드폰 속 내용 (통화기록 / 문자 / 연락처 / 이메일 / 인터넷)
 // =====================================================================================
 // ===== 파일 =====
-// 전부 Assets/Resources/Dialogues/ 에 있다. 문자 내용·이메일 본문·라디오 대사가 전부
+// 전부 Assets/Resources/Dialogues/ 에 있다. 문자 내용·이메일 본문이 전부
 // 스토리라서, 공개 저장소에 올라가면 안 되기 때문이다(CSVReader.cs 윗부분 참고).
 // 드라이브로 공유하고 git은 무시한다.
 //
@@ -14,14 +14,13 @@ using UnityEngine;
 //   PhoneContacts.csv  연락처
 //   PhoneEmail.csv     이메일
 //   PhoneInternet.csv  인터넷
-//   PhoneRadio.csv     라디오
 //
 // ===== Chapter 칸 - 언제부터 보이나 =====
 // 모든 표에 Chapter 칸이 있다(연락처만 없다 - 처음부터 끝까지 같다).
 //   빈칸   : 처음부터 계속 보인다
 //            (Chapter가 CSV의 첫 칸인데, CSVReader는 첫 칸이 빈 줄을 기본적으로 버린다.
-//             그래서 아래에서 keepBlankFirstColumn: true로 읽는다 - 이걸 빼면 빈칸 줄이
-//             조용히 사라져서 인터넷/라디오의 '대신 보여줄 줄'이 영영 안 나온다)
+//             그래서 아래에서 keepBlankFirstColumn: true로 읽는다 - 이걸 빼면 "처음부터
+//             계속 보여야 하는 줄"이 조용히 사라져서 영영 안 나온다)
 //   01     : 1장부터
 //   02     : 2장부터
 //   02b    : 2장b부터
@@ -29,13 +28,34 @@ using UnityEngine;
 // 지금이 몇 장인지는 진행 중인 시나리오 파일 이름으로 안다
 // (DialogueSystem.CurrentScenarioCsv - "Dialogues/scenario_02b" -> "02b").
 //
-// ===== 쌓이는 것과 갈리는 것 =====
-//   쌓인다(누적) : 통화기록 · 문자 · 이메일
-//                  장이 넘어가도 지난 기록이 남는다. 지금 장 이하가 전부 보인다.
-//   갈린다(교체) : 인터넷 · 라디오
-//                  장마다 내용이 통째로 바뀐다. 지금 장 것만 보인다.
-//                  지금 장에 적힌 줄이 하나도 없으면 빈칸(=항상) 줄을 대신 보여준다.
+// ===== 한 번 보인 것은 끝까지 보인다 (전부 누적) =====
+//   쌓인다(누적) : 통화기록 · 문자 · 이메일 · 인터넷
+//                  장이 넘어가도 지난 내용이 남는다. 지금 장 이하가 전부 보인다.
 //   그대로       : 연락처. Chapter 칸이 없다.
+//
+// 예전에는 인터넷만 "갈리는 것"이어서 지금 장 것만 보여줬다. 그래서 1장에 적어둔
+// 글들이 2장으로 넘어가는 순간 통째로 사라지고, 2장 줄이 하나도 없으면 인터넷 화면이
+// 아예 빈 채로 열렸다. 핸드폰에 있는 것은 통화기록이든 인터넷이든 한 번 생긴 뒤에는
+// 계속 볼 수 있어야 하므로 네 표 모두 같은 방식(Accumulated)으로 꺼낸다.
+//
+// ===== RequiredItem 칸 - 장보다 더 잘게 끊고 싶을 때 =====
+// Chapter 칸이 있는 표(통화기록·문자·이메일·인터넷) 모두에서 쓸 수 있다. 비워 두면
+// 지금까지와 똑같이 Chapter만 보고 판단한다. 적어 두면 "그 아이템을 얻은 뒤에만
+// 보인다"가 더해진다.
+//
+// 왜 필요한가:
+// Chapter는 한 장 전체가 단위라서, 장 한가운데에서 일어난 일을 그 장이 시작할 때부터
+// 보여줘 버린다. 예를 들어 서길동과의 통화는 2장 중간(옛 형사 집)에서 일어나는데,
+// 그 줄에 Chapter=02만 적으면 2장 시작 직후의 조사 화면에서 핸드폰을 열었을 때
+// "아직 하지도 않은 통화"가 미래 시각으로 적혀 있는 것이 보인다.
+//
+// 어떻게 쓰나:
+//   1) 시나리오 CSV에서 그 장면의 마지막 줄 Item 칸에 표시용 이름을 적는다
+//      (예: call_seogildong_02). ItemData.csv에 등록하지 않은 이름이면 가방 칸도,
+//       획득 알림도, NEW 표시도 생기지 않는다 - mg_passed_화면ID와 같은 방식이다
+//       (ToastNotificationManager.OnItemAdded 주석 참고).
+//   2) 아래 표의 RequiredItem 칸에 같은 이름을 적는다.
+// 이 표시는 세이브에 함께 저장되므로(SaveData.acquiredItemIds) 이어하기에서도 그대로다.
 public static class PhoneData
 {
     // 장의 순서. 앞에 있을수록 먼저다. 빈칸은 "처음부터"라 맨 앞.
@@ -44,14 +64,17 @@ public static class PhoneData
     // ---------------------------------------------------------------------------------
     // 한 줄씩
     // ---------------------------------------------------------------------------------
+    // requiredItem: 이 표시를 얻은 뒤에만 보인다. 빈칸이면 Chapter만 본다 (위 설명 참고).
     public class Call
     {
         public string chapter, type, name, number, time;   // type: 수신 / 발신 / 부재중
+        public string requiredItem;
     }
 
     public class Message
     {
         public string chapter, direction, name, number, time, text;   // direction: 받음 / 보냄
+        public string requiredItem;
     }
 
     public class Contact
@@ -62,16 +85,13 @@ public static class PhoneData
     public class Mail
     {
         public string chapter, from, subject, time, body;
+        public string requiredItem;
     }
 
     public class Site
     {
         public string chapter, title, headline, body;
-    }
-
-    public class RadioLine
-    {
-        public string chapter, frequency, program, speaker, text;
+        public string requiredItem;
     }
 
     private static List<Call> calls;
@@ -79,7 +99,6 @@ public static class PhoneData
     private static List<Contact> contacts;
     private static List<Mail> mails;
     private static List<Site> sites;
-    private static List<RadioLine> radio;
 
     // ---------------------------------------------------------------------------------
     // 지금 몇 장인가
@@ -136,6 +155,7 @@ public static class PhoneData
             {
                 chapter = Get(r, "Chapter"), type = Get(r, "Type"), name = Get(r, "Name"),
                 number = Get(r, "Number"), time = Get(r, "Time"),
+                requiredItem = Get(r, "RequiredItem"),
             });
 
         messages = new List<Message>();
@@ -144,6 +164,7 @@ public static class PhoneData
             {
                 chapter = Get(r, "Chapter"), direction = Get(r, "Direction"), name = Get(r, "Name"),
                 number = Get(r, "Number"), time = Get(r, "Time"), text = Get(r, "Text"),
+                requiredItem = Get(r, "RequiredItem"),
             });
 
         contacts = new List<Contact>();
@@ -159,6 +180,7 @@ public static class PhoneData
             {
                 chapter = Get(r, "Chapter"), from = Get(r, "From"), subject = Get(r, "Subject"),
                 time = Get(r, "Time"), body = Get(r, "Body"),
+                requiredItem = Get(r, "RequiredItem"),
             });
 
         sites = new List<Site>();
@@ -167,14 +189,7 @@ public static class PhoneData
             {
                 chapter = Get(r, "Chapter"), title = Get(r, "Title"),
                 headline = Get(r, "Headline"), body = Get(r, "Body"),
-            });
-
-        radio = new List<RadioLine>();
-        foreach (var r in CSVReader.Read("Dialogues/PhoneRadio", keepBlankFirstColumn: true))
-            radio.Add(new RadioLine
-            {
-                chapter = Get(r, "Chapter"), frequency = Get(r, "Frequency"),
-                program = Get(r, "Program"), speaker = Get(r, "Speaker"), text = Get(r, "Text"),
+                requiredItem = Get(r, "RequiredItem"),
             });
     }
 
@@ -184,49 +199,40 @@ public static class PhoneData
     // ---------------------------------------------------------------------------------
     // 꺼내기
     // ---------------------------------------------------------------------------------
+    // RequiredItem 칸이 적힌 줄은 그 표시를 얻은 뒤에만 보인다 (위 설명 참고).
+    // 빈칸이면 항상 통과. 가방 매니저가 아직 없는 화면(타이틀 등)에서는 "아직 못 얻었다"로
+    // 보고 감춘다 - 없는 것을 미리 보여주는 쪽이 더 나쁘기 때문이다.
+    private static bool Unlocked(string requiredItem)
+    {
+        if (string.IsNullOrWhiteSpace(requiredItem)) return true;
+        var inv = InventoryManager.Instance;
+        return inv != null && inv.HasItem(requiredItem.Trim());
+    }
+
     // 쌓이는 것: 지금 장 이하가 전부. 새 것이 위로 오게 뒤집는다.
-    private static List<T> Accumulated<T>(List<T> all, System.Func<T, string> chapterOf)
+    private static List<T> Accumulated<T>(List<T> all, System.Func<T, string> chapterOf,
+                                          System.Func<T, string> requiredOf)
     {
         EnsureLoaded();
         int now = OrderOf(CurrentChapter());
         var result = new List<T>();
         for (int i = 0; i < all.Count; i++)
-            if (OrderOf(chapterOf(all[i])) <= now) result.Add(all[i]);
+        {
+            if (OrderOf(chapterOf(all[i])) > now) continue;
+            if (requiredOf != null && !Unlocked(requiredOf(all[i]))) continue;
+            result.Add(all[i]);
+        }
         result.Reverse();
         return result;
     }
 
-    // 갈리는 것: 지금 장 것만. 없으면 빈칸(항상) 줄로 대신한다.
-    private static List<T> OfThisChapter<T>(List<T> all, System.Func<T, string> chapterOf)
-    {
-        EnsureLoaded();
-        string now = CurrentChapter();
-        var exact = new List<T>();
-        var always = new List<T>();
-        for (int i = 0; i < all.Count; i++)
-        {
-            string c = (chapterOf(all[i]) ?? "").Trim();
-            if (c == now) exact.Add(all[i]);
-            else if (c.Length == 0) always.Add(all[i]);
-        }
-        return exact.Count > 0 ? exact : always;
-    }
-
-    public static List<Call> Calls() => Accumulated(calls, c => c.chapter);
-    public static List<Message> Messages() => Accumulated(messages, m => m.chapter);
-    public static List<Mail> Mails() => Accumulated(mails, m => m.chapter);
+    public static List<Call> Calls() => Accumulated(calls, c => c.chapter, c => c.requiredItem);
+    public static List<Message> Messages() => Accumulated(messages, m => m.chapter, m => m.requiredItem);
+    public static List<Mail> Mails() => Accumulated(mails, m => m.chapter, m => m.requiredItem);
 
     public static List<Contact> Contacts() { EnsureLoaded(); return contacts; }
 
-    public static List<Site> Sites() => OfThisChapter(sites, s => s.chapter);
-    public static List<RadioLine> Radio() => OfThisChapter(radio, r => r.chapter);
-
-    // 라디오 화면에 띄울 주파수. 지금 장의 첫 줄에 적힌 값을 쓴다.
-    public static string RadioFrequency()
-    {
-        var list = Radio();
-        for (int i = 0; i < list.Count; i++)
-            if (!string.IsNullOrEmpty(list[i].frequency)) return list[i].frequency;
-        return "— —";
-    }
+    // 인터넷도 다른 표와 똑같이 쌓는다 (예전에는 지금 장 것만 보여주는 OfThisChapter를
+    // 썼다 - 윗부분 "한 번 보인 것은 끝까지 보인다" 주석 참고).
+    public static List<Site> Sites() => Accumulated(sites, s => s.chapter, s => s.requiredItem);
 }
