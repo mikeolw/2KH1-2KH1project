@@ -139,14 +139,19 @@ public static class UIFontHelper
     }
 
     // 이 글꼴로 한글을 그릴 수 있는지 확인한다.
-    // 두 번째 인자 true는 "이 글꼴에 연결된 대체 글꼴(fallback)까지 찾아봐 달라"는 뜻이다.
+    //   두 번째 true = 이 글꼴에 연결된 대체 글꼴(fallback)까지 찾아봐 달라
+    //   세 번째 true = 글자 표에 없으면 원본 글꼴 파일에서 꺼내 봐 달라
+    //
+    // 세 번째 값이 필요한 이유: 시스템 글꼴로 만든 에셋(바탕 등)은 글자 표가 비어
+    // 있다(필요한 글자를 그때그때 채우는 방식). 이게 없으면 멀쩡한 글꼴도 "한글 없음"으로
+    // 판정되어 엉뚱한 글꼴로 넘어간다.
     private static bool SupportsKorean(TMP_FontAsset font)
     {
         if (font == null) return false;
 
         try
         {
-            return font.HasCharacter(KoreanSample, true);
+            return font.HasCharacter(KoreanSample, true, true);
         }
         catch (System.Exception)
         {
@@ -172,9 +177,25 @@ public static class UIFontHelper
     }
 
     // 코드로 만든 글자에 게임 글꼴을 물려준다.
+    //
+    // ===== 왜 FontManager에 넘기는가 =====
+    // 이 함수는 원래 "한글이 나오는 글꼴"(사실상 도트 글꼴)을 그냥 꽂아 주기만 했다.
+    // 그래서 플레이어가 환경설정에서 '바탕'을 골라 뒀는데도, 게임 도중에 새로 여는 창
+    // (가방·수첩·선택지)만 도트 글꼴로 떴다. 설정과 화면이 달랐다.
+    // 그래서 FontManager가 있으면 그쪽에 맡긴다. FontManager는 지금 설정의 글꼴을 입히고
+    // 도트 글꼴일 때 크기를 16의 배수로 맞춰 주므로, 새로 만든 창도 화면 나머지와 똑같아진다.
+    //
+    // FontManager가 없을 때(타이틀 씬이 뜨기 전, 에디터 도구에서 부를 때)는 예전처럼
+    // 글꼴만 꽂아 준다.
     public static void Apply(TMP_Text text)
     {
         if (text == null) return;
+
+        if (FontManager.Instance != null && SettingsManager.Instance != null)
+        {
+            FontManager.ApplyTo(text);
+            return;
+        }
 
         var font = GameFont;
         if (font != null) text.font = font;
@@ -184,6 +205,12 @@ public static class UIFontHelper
     public static void ApplyToChildren(GameObject root)
     {
         if (root == null) return;
+
+        if (FontManager.Instance != null && SettingsManager.Instance != null)
+        {
+            FontManager.ApplyToChildren(root);
+            return;
+        }
 
         var font = GameFont;
         if (font == null) return;

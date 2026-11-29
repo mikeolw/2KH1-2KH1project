@@ -1,33 +1,33 @@
 using System.Collections.Generic;
 
 // =====================================================================================
-// 새로 생긴 메모/아이템 기억하기 - 퀵바 아이콘의 숫자와 수첩·가방 안의 "NEW" 표시에 쓴다
+// 새로 생긴 아이템 기억하기 - 퀵바 아이콘의 숫자와 가방 안의 "NEW" 표시에 쓴다
 // =====================================================================================
 // 두 가지를 따로 센다.
-//   NEW 표시   : 아직 눌러 보지 않은 항목. 수첩에서 그 메모를 / 가방에서 그 아이템을 누르면 사라진다.
+//   NEW 표시   : 아직 눌러 보지 않은 항목. 가방에서 그 아이템을 누르면 사라진다.
 //   아이콘 숫자 : 그 창을 마지막으로 연 뒤에 새로 생긴 개수. 창을 열면 0이 된다.
 //
 // ===== 언제 세나 =====
-// NoteManager.AddEntry / FlushDeferredEntries, InventoryManager.AddItem / TryCombine에서
+// InventoryManager.AddItem / TryCombine에서
 // 새로 생긴 순간 Add()를 부른다. 세이브 불러오기·새 게임(Restore*/ClearAll)과 씬 시작
-// (매니저 Awake)에서는 Reset()으로 비운다 - 불러온 직후에 예전 메모가 전부 NEW로 뜨지 않게.
+// (매니저 Awake)에서는 Reset()으로 비운다 - 불러온 직후에 예전 아이템이 전부 NEW로 뜨지 않게.
 //
 // ===== 세이브에 넣지 않는 이유 =====
 // 세이브 형식을 건드리지 않으려고 이번 플레이(세션) 동안만 기억한다.
 public static class NewContentTracker
 {
-    public enum Kind { Note, Item }
+    // 예전에는 수첩(메모)도 함께 셌다. 수첩 기능을 없애면서 아이템만 남았지만,
+    // 부르는 쪽이 전부 Kind를 넘기고 있어 갈래 자체는 그대로 둔다.
+    public enum Kind { Item }
 
-    private static readonly HashSet<string> newNotes = new HashSet<string>();
     private static readonly HashSet<string> newItems = new HashSet<string>();
-    private static readonly HashSet<string> badgeNotes = new HashSet<string>();
     private static readonly HashSet<string> badgeItems = new HashSet<string>();
 
-    // 무엇이든 바뀌면 발생. 퀵바 숫자와 수첩/가방 화면이 구독해서 다시 그린다.
+    // 무엇이든 바뀌면 발생. 퀵바 숫자와 가방 화면이 구독해서 다시 그린다.
     public static event System.Action Changed;
 
-    private static HashSet<string> NewSet(Kind kind) => kind == Kind.Note ? newNotes : newItems;
-    private static HashSet<string> BadgeSet(Kind kind) => kind == Kind.Note ? badgeNotes : badgeItems;
+    private static HashSet<string> NewSet(Kind kind) => newItems;
+    private static HashSet<string> BadgeSet(Kind kind) => badgeItems;
 
     public static void Add(Kind kind, string id)
     {

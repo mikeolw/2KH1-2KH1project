@@ -24,10 +24,10 @@ using UnityEngine.SceneManagement;
 //      - SettingsManager, SaveManager, SavePointManager, AudioManager, FontManager
 //      - 한 번 만들어두면 씬이 바뀌어도 계속 살아 있다.
 //   2) 씬마다 하나씩 필요한 것
-//      - StageController, DocumentViewerController, NoteManager, DeductionController,
+//      - StageController, DocumentViewerController, DeductionController,
 //        InventoryManager, ItemModalController, ToastNotificationManager
 //      - 화면(Canvas)에 붙어 동작하거나 씬 진행 상태를 다루므로 씬이 바뀌면 새로 필요하다.
-//        (단, 게임 진행 상태를 들고 있는 InventoryManager/NoteManager는 세이브를 통해
+//        (단, 게임 진행 상태를 들고 있는 InventoryManager는 세이브를 통해
 //         복원되므로 씬이 바뀌어도 데이터가 사라지지 않는다.)
 public static class GameBootstrap
 {
@@ -89,7 +89,6 @@ public static class GameBootstrap
         if (DialogueSystem.Instance == null) return;
 
         if (InventoryManager.Instance == null) Create<InventoryManager>("InventoryManager");
-        if (NoteManager.Instance == null) Create<NoteManager>("NoteManager");
         if (DeductionController.Instance == null) Create<DeductionController>("DeductionController");
 
         // 아래 둘은 보통 씬에 이미 있지만, 없으면 대사 진행이 통째로 막히는 핵심 부품이라
@@ -117,11 +116,15 @@ public static class GameBootstrap
             if (TimingClickMinigameController.Instance == null) Create<TimingClickMinigameController>("TimingClickMinigameController");
             if (KeypadMinigameController.Instance == null) Create<KeypadMinigameController>("KeypadMinigameController");
 
+            // #04 이불장을 여는 리듬 미니게임. 위와 같은 이유로 인스펙터 연결 없이
+            // 자동 생성해도 안전하다 (RhythmMinigameController.cs 참고).
+            if (RhythmMinigameController.Instance == null) Create<RhythmMinigameController>("RhythmMinigameController");
+
             // 자료실 앞 복도 감시(위험 인물이 보일 때 문을 누르면 배드엔딩 C). 위와 같은
             // 이유로 인스펙터 연결 없이 자동 생성해도 안전하다 (CorridorWatchController.cs 참고).
             if (CorridorWatchController.Instance == null) Create<CorridorWatchController>("CorridorWatchController");
 
-            // 아이템 획득/메모 추가 시 우상단에 잠깐 뜨는 알림(토스트). InventoryManager/NoteManager가
+            // 아이템 획득 시 우상단에 잠깐 뜨는 알림(토스트). InventoryManager가
             // 이미 만들어진 뒤라야 그 이벤트를 구독할 수 있으므로 Canvas 그룹 마지막에 만든다.
             if (ToastNotificationManager.Instance == null) Create<ToastNotificationManager>("ToastNotificationManager");
         }
@@ -163,13 +166,14 @@ public static class GameBootstrap
             Debug.Log("[GameBootstrap] 가방 패널에 아이템 목록/설명/조합 기능을 붙였습니다.");
         }
 
-        // ----- 수첩(Note) 탭 -----
-        var notePanel = UIManager.Instance.notePanel;
-        if (notePanel != null && notePanel.GetComponent<NotePanelUI>() == null)
-        {
-            notePanel.AddComponent<NotePanelUI>();
-            Debug.Log("[GameBootstrap] 수첩 패널에 조사기록 표시 기능을 붙였습니다.");
-        }
+        // ----- 수첩(Note) 탭은 없앴다 -----
+        // 기능을 통째로 들어냈으므로 씬에 남아 있는 NotePanel 오브젝트와 퀵바의 Btn_Note
+        // 버튼을 꺼 둔다. 씬 파일을 직접 고치지 않는 이유는 아래 퀵바 카메라 버튼과 같다
+        // (팀원끼리 씬 파일 충돌 방지).
+        // (HideIfActive는 켜져 있는 것만 끈다. NotePanel은 원래 꺼진 채로 시작하는 창이고,
+        //  이제는 열어주는 코드가 아예 없으므로 꺼져 있으면 그대로 두면 된다.)
+        HideIfActive("NotePanel", "수첩 기능을 없앴으므로");
+        HideIfActive("Btn_Note", "수첩 기능을 없앴으므로");
 
         // ----- 핸드폰(Phone) 탭 -----
         var phonePanel = UIManager.Instance.phonePanel;
@@ -180,9 +184,9 @@ public static class GameBootstrap
         }
 
         // ----- 퀵바의 카메라 버튼은 숨긴다 -----
-        // 카메라는 가방에서 카메라를 고르고 [작동하기]를 눌러야만 쓸 수 있게 바뀌었다
-        // (InventoryPanelUI.OnOperateClicked, UIManager.OpenCamera 참고). 플레이 화면에 버튼이
-        // 남아 있으면 카메라를 줍기 전에도 쓸 수 있게 되므로 끈다.
+        // 카메라로 찍은 사진은 가방에서 "SD카드를 꽂은 카메라"를 [자세히 보기]로 펼쳐 본다
+        // (InventoryPanelUI의 "도구로 분류되는 아이템" 주석 참고). 퀵바 버튼이 남아 있으면
+        // 카메라를 줍기 전에도 사진 앨범 화면을 열 수 있게 되므로 끈다.
         //
         // 씬 파일을 직접 고치지 않고 끄기만 하는 이유는 HideLegacyPlaceholders 주석과 같다
         // (팀원끼리 씬 파일 충돌 방지). QuickBarPanel에는 HorizontalLayoutGroup이 붙어 있어서
@@ -192,7 +196,7 @@ public static class GameBootstrap
             cameraButton.transform.parent.name == "QuickBarPanel")
         {
             cameraButton.SetActive(false);
-            Debug.Log("[GameBootstrap] 퀵바의 카메라 버튼을 숨겼습니다 (카메라는 가방에서 [작동하기]로 사용).");
+            Debug.Log("[GameBootstrap] 퀵바의 카메라 버튼을 숨겼습니다 (사진은 가방에서 [자세히 보기]로 본다).");
         }
 
         // ----- 퀵바(노트/가방/설정 등)는 화면 왼쪽 위로 옮긴다 -----

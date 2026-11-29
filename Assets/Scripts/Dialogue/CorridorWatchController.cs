@@ -343,8 +343,9 @@ public class CorridorWatchController : MonoBehaviour
         {
             if (captionChip != null) captionChip.SetActive(showCaption);
             captionText.text = string.IsNullOrWhiteSpace(g.caption)
-                ? "<color=#8C9AA6>복도에 아무도 없다.</color>"
-                : "<color=#8FA4B7><b>복도</b></color>    " + g.caption;
+                // 색 값은 MinigameTheme.TextDim / Accent 와 같은 무채색이다 (검정 테마).
+                ? "<color=#989898>복도에 아무도 없다.</color>"
+                : "<color=#A1A1A1><b>복도</b></color>    " + g.caption;
         }
     }
 

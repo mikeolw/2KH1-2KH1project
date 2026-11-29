@@ -9,7 +9,7 @@ using UnityEngine;
 // =====================================================================================
 // ===== CSV를 어디서 읽는가? (두 군데, 서로 섞이지 않는다) =====
 //   1) Assets/Resources/<이름>.csv            - 스토리가 담긴 CSV (구글 드라이브로 공유, gitignore)
-//        scenario_*.csv, InvestigationData.csv, ItemData, NoteEntries, Characters,
+//        scenario_*.csv, InvestigationData.csv, ItemData, Characters,
 //        DeductionData, ItemCombinations
 //   2) Assets/StreamingAssets/Stage/<이름>.csv - 스토리가 없는 공통 데이터 (git으로 공유)
 //        IllustLayout.csv (일러스트 배치 좌표)

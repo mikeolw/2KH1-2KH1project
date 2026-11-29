@@ -23,9 +23,9 @@ public class HotspotHoverFocus : MonoBehaviour, IPointerEnterHandler, IPointerEx
     private const string ArtFolder = "Illusts/UI/Investigation/";
     private const float Padding = 12f;   // 괄호를 오브젝트보다 이만큼 바깥에 그린다
 
-    // 흰 선화 배경 위에서 잘 보이도록 괄호는 짙은 청흑색, 이름표는 패널 색 + 밝은 글자.
-    private static readonly Color BracketColor = new Color(0.12f, 0.16f, 0.21f);
-    private static readonly Color TagTextColor = UITheme.Active;       // D9E3EB
+    // 흰 선화 배경 위에서 잘 보이도록 괄호는 짙은 먹색, 이름표는 패널 색 + 밝은 글자.
+    private static readonly Color BracketColor = new Color(0.155f, 0.155f, 0.155f);   // 282828
+    private static readonly Color TagTextColor = UITheme.Active;       // E1E1E1
     private static readonly Color TagFallbackColor = UITheme.WithAlpha(UITheme.Panel, 0.9f);
 
     public void OnPointerEnter(PointerEventData eventData)

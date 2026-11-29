@@ -6,7 +6,7 @@ using UnityEngine.UI;
 using static UIKit;   // AddBorder (UIKit.cs)
 
 // =====================================================================================
-// 선택지 화면 모양 (청회색 테마)
+// 선택지 화면 모양 (검정 테마)
 // =====================================================================================
 // 선택지는 세 곳에서 띄운다 - 모두 DialogueSystem의 choicePanel/choiceContainer/choiceButtonPrefab을
 // 같이 쓴다.
@@ -35,9 +35,20 @@ public class ChoicePanelStyle : MonoBehaviour
 
     // ===== 배치 (화면 1440x1080 기준) =====
     private const float Width = 760f;
-    private const float RowHeight = 64f;
+
+    // 한 줄짜리 선택지의 높이. 글자가 두 줄 이상이 되면 ChoiceRow.ResizeToText()가 이보다 키운다.
+    // 글씨를 키우면서(ChoiceRow.Build의 LabelFontSize) 64 -> 80(= 도트 다섯 칸)으로 올렸다.
+    // 64로 두면 도트 글꼴의 한 줄 글자(32)와 아래 RowTextPad가 64를 살짝 넘겨서,
+    // 한 줄짜리 선택지마다 ResizeToText가 69쯤으로 제각각 늘려 놓는다. 80으로 두면
+    // 한 줄은 전부 같은 높이로 떨어지고, 두 줄부터만 칸이 늘어난다.
+    private const float RowHeight = 80f;
     private const float Spacing = 12f;
     private const float TextPadding = 32f;
+
+    // 글자 위아래로 남길 여백 (테두리 두께 + 숨 쉴 자리).
+    // 한 줄일 때 "글자높이 + 이 값 * 2"가 RowHeight를 넘지 않도록 잡았다
+    // (도트 글꼴 32 기준으로 글자높이 약 37 + 32 = 69 <= RowHeight 80).
+    private const float RowTextPad = 16f;
 
     // 말풍선을 피해 비켜 놓을 때 띄우는 간격과, 화면 가장자리에서 남겨둘 여백.
     private const float AvoidGap = 24f;
@@ -232,7 +243,7 @@ public class ChoicePanelStyle : MonoBehaviour
 
         if (avoid.width <= 0f || avoid.height <= 0f) return true;   // 말풍선이 없다
 
-        float panelH = rowCount * RowHeight + Mathf.Max(0, rowCount - 1) * Spacing;
+        float panelH = MeasuredHeight(panel, rowCount);
         float halfPanelH = panelH * 0.5f;
         float halfPanelW = Width * 0.5f;
 
@@ -321,6 +332,34 @@ public class ChoicePanelStyle : MonoBehaviour
         }
     }
 
+    // 글자는 줄이 만들어진 "다음"에 채워지고(ChoiceRow.ResizeToText 주석 참고), FontManager가
+    // 나중에 글꼴·글씨 크기를 다시 입히기도 한다. 그래서 프레임마다 한 번씩 확인해 칸 높이를
+    // 맞춘다. 글자도 크기도 그대로면 ResizeToText가 바로 빠져나오므로 거의 공짜다.
+    private void LateUpdate()
+    {
+        foreach (Transform child in transform)
+        {
+            var row = child.GetComponent<ChoiceRow>();
+            if (row != null) row.ResizeToText();
+        }
+    }
+
+    // 선택지 패널의 실제 높이. 긴 선택지는 칸이 더 높으므로 줄마다 더해서 구한다.
+    private static float MeasuredHeight(GameObject panel, int rowCount)
+    {
+        var rows = panel.GetComponentsInChildren<ChoiceRow>(true);
+        if (rows.Length == 0)
+            return rowCount * RowHeight + Mathf.Max(0, rowCount - 1) * Spacing;
+
+        float total = 0f;
+        foreach (var row in rows)
+        {
+            row.ResizeToText();   // 아직 안 쟀으면 여기서 잰다
+            total += row.Height;
+        }
+        return total + Mathf.Max(0, rows.Length - 1) * Spacing;
+    }
+
     // t의 조상 중 parent의 바로 아래 자식을 찾는다 (없으면 null).
     private static Transform FindChildOf(Transform parent, Transform t)
     {
@@ -338,6 +377,49 @@ public class ChoicePanelStyle : MonoBehaviour
         private Image accentBar;
         private TMP_Text label;
         private Button button;
+        private LayoutElement layoutElement;
+
+        // ResizeToText()가 마지막으로 잰 상태. 같으면 다시 재지 않는다(매 프레임 재는 것 방지).
+        private string measuredText;
+        private float measuredFontSize = -1f;
+
+        // ===== 글자 줄 수에 맞춰 칸 높이를 늘린다 =====
+        //
+        // 왜 필요한가:
+        // 예전에는 칸 높이가 RowHeight(64)로 고정이었다. 짧은 선택지는 괜찮았지만,
+        // 긴 선택지가 두 줄이 되면 글자가 칸 위아래 테두리를 뚫고 나갔다.
+        // 원래는 label.enableAutoSizing 으로 "길면 16까지 줄여서" 맞추게 해 두었는데,
+        // 도트 글꼴에서는 FontManager가 점이 뭉개지지 않도록 자동 줄이기를 꺼 버린다
+        // (FontManager.ApplyOne 참고). 그래서 줄일 수도 없고 칸도 안 늘어나 넘쳤다.
+        // 이제는 글자를 줄이는 대신 칸을 늘린다. 선택지끼리 글씨 크기가 달라지지 않는다.
+        //
+        // 왜 Build()에서 재지 않는가:
+        // 선택지 줄은 Instantiate 되는 순간 OnTransformChildrenChanged -> Build() 가 불리는데,
+        // 글자(.text)는 그 "다음 줄"에서 채워진다(DialogueSystem.ShowChoices).
+        // 그래서 Build() 시점에는 잴 글자가 아직 없다. 글자가 채워진 뒤에 부른다.
+        public void ResizeToText()
+        {
+            if (label == null || layoutElement == null) return;
+
+            // 글자도 글씨 크기도 그대로면 다시 잴 필요가 없다.
+            if (label.text == measuredText && Mathf.Approximately(label.fontSize, measuredFontSize)) return;
+            measuredText = label.text;
+            measuredFontSize = label.fontSize;
+
+            // 두 번째 인수가 가로 제한이다. 이 폭에서 줄바꿈이 몇 번 일어나는지까지 계산해 준다.
+            float inner = Width - TextPadding * 2f;
+            float textH = Mathf.Ceil(label.GetPreferredValues(label.text, inner, 0f).y);
+
+            float h = Mathf.Max(RowHeight, textH + RowTextPad * 2f);
+            layoutElement.minHeight = h;
+            layoutElement.preferredHeight = h;
+        }
+
+        // 지금 이 줄이 차지하는 높이 (아직 안 쟀으면 기본 높이).
+        public float Height =>
+            layoutElement != null && layoutElement.preferredHeight > 0f
+                ? layoutElement.preferredHeight
+                : RowHeight;
 
         public ChoiceRow Build()
         {
@@ -351,13 +433,19 @@ public class ChoicePanelStyle : MonoBehaviour
             var fitter = GetComponent<ContentSizeFitter>();
             if (fitter != null) fitter.enabled = false;
 
-            var le = GetComponent<LayoutElement>();
-            if (le == null) le = gameObject.AddComponent<LayoutElement>();
-            le.minHeight = RowHeight;
-            le.preferredHeight = RowHeight;
+            layoutElement = GetComponent<LayoutElement>();
+            if (layoutElement == null) layoutElement = gameObject.AddComponent<LayoutElement>();
+            layoutElement.minHeight = RowHeight;
+            layoutElement.preferredHeight = RowHeight;
 
             bg = GetComponent<Image>();
-            if (bg != null) { bg.sprite = null; bg.type = Image.Type.Simple; bg.color = FillColor; }
+            if (bg != null)
+            {
+                bg.color = FillColor;
+                // 바탕 모서리도 테두리와 똑같이 계단으로 깎는다
+                // (네모로 두면 깎인 테두리 밖으로 네모 귀퉁이가 삐져나온다)
+                UIKit.MakePixelBox(bg, SpeechBubble.PixelBorder);
+            }
 
             button = GetComponent<Button>();
             if (button != null)
@@ -366,10 +454,8 @@ public class ChoicePanelStyle : MonoBehaviour
                 var nav = button.navigation; nav.mode = Navigation.Mode.None; button.navigation = nav;
             }
 
-            // 테두리 (도트 한 칸 두께의 선 4개)
+            // 테두리 (도트 한 칸 두께, 모서리는 계단으로 깎인다)
             // 말풍선과 같은 두께로 맞췄다. 1px이면 도트 글꼴 옆에서 선만 가늘어 겉돈다.
-            // 모서리를 깎지 않고 네모로 두는 이유: 마우스 올림 때 선 4개의 색을 따로
-            // 바꾸는 구조(SetHover)를 그대로 쓸 수 있고, 네모 모서리도 도트 스타일에 맞는다.
             border = AddBorder(rt, UITheme.Line, SpeechBubble.PixelBorder);
 
             // 마우스 올림 때만 보이는 왼쪽 강조 막대
@@ -385,27 +471,47 @@ public class ChoicePanelStyle : MonoBehaviour
                 lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one;
                 lrt.offsetMin = new Vector2(TextPadding, 6f);
                 lrt.offsetMax = new Vector2(-TextPadding, -6f);
-                // ===== 글자 크기 =====
-                // 도트 글꼴은 고유 크기(16px)의 배수로만 선명하다. 자동 줄이기를 켜 두면
-                // 19.3px 같은 값이 나와 글자가 뭉개지므로, 도트일 때는 끄고 격자에 맞춘다.
-                // (22 -> 16으로 작아지므로 글자가 넘칠 걱정은 오히려 줄어든다)
-                if (FontManager.DotFontActive)
-                {
-                    label.enableAutoSizing = false;
-                    label.fontSize = FontManager.SnapToPixelGrid(22f);
-                }
-                else
-                {
-                    label.fontSize = 22;
-                    label.enableAutoSizing = true;      // 긴 선택지는 줄이 넘치지 않게 글자를 줄인다
-                    label.fontSizeMin = 16;
-                    label.fontSizeMax = 22;
-                }
+                // ===== 글자 크기: "설계 의도"만 적고 나머지는 FontManager에 맡긴다 =====
+                // 여기서는 "기본 28, 길면 20까지 줄여도 된다"는 것만 정한다.
+                // 도트 글꼴일 때 자동 줄이기를 끄고 16의 배수로 맞추는 일은
+                // FontManager가 한다(아래 UIFontHelper.Apply).
+                //
+                // 예전에는 이 자리에서 도트/아닌 경우를 직접 갈라 fontSize를 적었다. 그래서
+                // 여기서 판단한 도트 여부와 FontManager가 나중에 판단한 것이 어긋나면,
+                // 자동 줄이기가 켜진 채로 도트 글꼴이 쓰여 글자가 뭉개졌다.
+                //
+                // ===== 22 -> 28로 키운 이유 (중요) =====
+                // 도트 글꼴에서는 FontManager가 설계 크기를 16의 배수로 당겨 붙인다
+                // (FontManager.SnapToPixelGrid: 16으로 나눠 반올림). 그래서 22는 16으로
+                // 내려붙어, 대사(SentenceFontSize 28 -> 32)의 절반 크기로 떠 있었다.
+                // 설계값을 대사와 같은 28로 맞추면 도트에서도 같은 32로 올라붙어
+                // 대사와 선택지의 글씨 크기가 맞는다. 바탕 글꼴일 때는 28 그대로다.
+                //
+                // 자동 줄이기의 아래 한계도 16 -> 20으로 같이 올렸다. 16은 도트 한 칸
+                // 크기라서, 긴 선택지만 대사보다 훨씬 작게 쪼그라들어 보였다.
+                // (도트 글꼴에서는 자동 줄이기 자체가 꺼지고, 긴 선택지는 글자를 줄이는
+                //  대신 ResizeToText가 칸 높이를 늘려서 받는다)
+                label.fontSize = 28;
+                label.fontSizeMin = 20;
+                label.fontSizeMax = 28;
+                label.enableAutoSizing = true;      // 긴 선택지는 줄이 넘치지 않게 글자를 줄인다
                 label.fontStyle = FontStyles.Normal;
                 label.alignment = TextAlignmentOptions.Center;
                 label.textWrappingMode = TextWrappingModes.Normal;
                 label.color = UITheme.Body;
                 label.raycastTarget = false;
+
+                // ===== 글꼴을 꽂아 준다 (이게 빠져 있어서 선택지 글꼴이 들쭉날쭉했다) =====
+                // 선택지 줄은 ChoiceButton.prefab을 복제해서 만드는데, 그 프리팹의 글자에는
+                // NanumBarunGothic SDF가 인스펙터에서 직접 꽂혀 있다.
+                // 여기서 글꼴을 입혀 주지 않으면, 선택지가 만들어진 뒤 FontManager가 화면
+                // 전체를 훑기 전까지는 프리팹 글꼴(나눔바른고딕) 그대로 떠 있었다.
+                // FontManager는 "설정이 실제로 바뀌었을 때"와 "씬이 바뀔 때"만 훑기 때문에,
+                // 선택지가 뜨는 시점에 따라 도트로 보이기도 하고 나눔으로 보이기도 했다.
+                //
+                // 코드로 만드는 다른 창(가방·수첩·설정·자료)은 전부 이 함수를 부르고 있었고,
+                // 선택지만 빠져 있었다.
+                UIFontHelper.Apply(label);
             }
 
             SetHover(false);

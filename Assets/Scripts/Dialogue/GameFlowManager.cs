@@ -20,6 +20,7 @@ using UnityEngine;
 //   조사 중 들킴(복도 감시)     -> Bad_C
 //   분노 루트                   -> Bad_E
 //   #04 대사 도중 선택지        -> Bad_F / Bad_G / Bad_H   (DialogueLine.isChoice)
+//   #04 이불장 리듬 미니게임 실패 -> Bad_I                   (RhythmMinigameController)
 //
 // 위 연결은 아래 endingCsvMap 하나만 고치면 바꿀 수 있다. 선택지 CSV에서는
 // IsEndingChoice=TRUE, TargetEnding=Bad_A 처럼 "엔딩 종류"만 적으면 되고,
@@ -47,6 +48,10 @@ public class GameFlowManager : MonoBehaviour
         { EndingType.Bad_G,  "scenario_ending_bad_g" },
         // 아이에게 화를 내는 선택지에서 바로 떨어지는 엔딩.
         { EndingType.Bad_H,  "scenario_ending_bad_h" },
+        // #04 이불장 리듬 미니게임에 실패했을 때. 지금은 목업 대본이다.
+        { EndingType.Bad_I,  "scenario_ending_bad_i" },
+        // #01 사직서를 끝내 내지 못했을 때. 지금은 목업 대본이다.
+        { EndingType.Bad_J,  "scenario_ending_bad_j" },
         // Normal 엔딩은 아직 전용 CSV가 없어서 트루엔딩 파일을 임시로 쓴다.
         // 노말엔딩 대본이 나오면 여기 파일 이름만 바꾸면 된다.
         { EndingType.Normal, "scenario_ending_true" },
@@ -59,7 +64,7 @@ public class GameFlowManager : MonoBehaviour
     public EndingType CurrentEnding { get; private set; } = EndingType.None;
 
     // 엔딩 대본을 재생하는 중인지. 대본 마지막 줄을 넘기면 DialogueSystem이 이걸 보고
-    // 곧바로 엔딩 카드를 띄운다 (FinishEnding).
+    // 곧바로 엔딩 마무리로 넘어간다 (FinishEnding - 엔딩 안내를 대화창에 띄운다).
     public bool IsInEnding => endingStarted;
 
     private void Awake()
@@ -138,6 +143,10 @@ public class GameFlowManager : MonoBehaviour
         {
             TimingClickMinigameController.Instance.ForceExit();
         }
+        if (RhythmMinigameController.Instance != null && RhythmMinigameController.Instance.IsActive)
+        {
+            RhythmMinigameController.Instance.ForceExit();
+        }
         if (KeypadMinigameController.Instance != null && KeypadMinigameController.Instance.IsActive)
         {
             KeypadMinigameController.Instance.ForceExit();
@@ -154,24 +163,47 @@ public class GameFlowManager : MonoBehaviour
 
     // ===== 엔딩을 다 본 뒤 =====
     // 엔딩 대본의 마지막 줄을 넘기면 여기로 온다 (DialogueSystem.ShowChoices - 예전 대본처럼
-    // 끝에 [END] 선택지가 남아 있으면 그 버튼을 눌렀을 때도 온다). 먼저 엔딩 카드(엔딩 이름 +
-    // [타이틀로])를 보여주고, 플레이어가 [타이틀로]를 누르면 진행 상태를 정리하고
-    // 타이틀 화면으로 돌아간다 (EndingCardUI.cs 참고).
+    // 끝에 [END] 선택지가 남아 있으면 그 버튼을 눌렀을 때도 온다).
+    //
+    // 여기는 두 번 불린다.
+    //   1) 대본이 끝났을 때      -> 엔딩 안내 두 줄을 아래 대화창에 띄운다 (전용 창 없음)
+    //        트루엔딩 : "내가 해야만 하는 일"
+    //        [The End]
+    //   2) 그 줄을 한 번 더 넘겼을 때 -> 진행 상태를 정리하고 타이틀로 돌아간다
+    //
+    // (예전에는 1)에서 화면을 통째로 덮는 엔딩 카드 창을 띄웠다. 지금은 안내도 평소 대사와
+    //  같은 대화창에 나온다 - EndingNames.cs / DialogueSystem.AppendEndingNotice 참고)
     private bool finishing;
+    private bool noticeShown;
 
     public void FinishEnding()
     {
-        if (finishing) return;   // [END]를 여러 번 눌러도 카드는 한 번만
-        finishing = true;
+        if (finishing) return;   // 타이틀로 돌아가는 중에 또 불려도 한 번만
 
+        // ----- 1) 엔딩 안내를 대화창에 띄운다 -----
+        if (!noticeShown)
+        {
+            noticeShown = true;
+            if (DialogueSystem.Instance != null &&
+                DialogueSystem.Instance.AppendEndingNotice(EndingNames.NoticeText(CurrentEnding)))
+            {
+                return;   // 플레이어가 이 줄을 넘기면 다시 여기로 온다
+            }
+            // 대화창에 띄우지 못했으면(대본이 없는 상태 등) 그냥 타이틀로 넘어간다.
+            Debug.LogWarning("[GameFlowManager] 엔딩 안내를 대화창에 띄우지 못해 곧바로 타이틀로 돌아갑니다.");
+        }
+
+        // ----- 2) 타이틀로 -----
+        finishing = true;
         if (UIManager.Instance != null) UIManager.Instance.CloseAllPanels();
-        EndingCardUI.Show(CurrentEnding, ReturnToTitle);
+        ReturnToTitle();
     }
 
     private void ReturnToTitle()
     {
         Debug.Log($"[GameFlowManager] '{CurrentEnding}' 엔딩을 마쳤습니다. 타이틀로 돌아갑니다.");
         finishing = false;
+        noticeShown = false;
 
         // 다음 플레이를 위해 진행 상태를 전부 비운다.
         // 이걸 안 하면 타이틀에서 새 게임을 눌러도 방금 엔딩을 본 지점부터 시작해 버린다.
@@ -179,7 +211,6 @@ public class GameFlowManager : MonoBehaviour
 
         if (SavePointManager.Instance != null) SavePointManager.Instance.ResetForNewGame();
         if (InventoryManager.Instance != null) InventoryManager.Instance.ClearAll();
-        if (NoteManager.Instance != null) NoteManager.Instance.RestoreEntries(null);
         if (SaveManager.Instance != null) SaveManager.Instance.SetActiveSave(null);
         if (UIManager.Instance != null) UIManager.Instance.CloseAllPanels();
 
@@ -193,6 +224,14 @@ public class GameFlowManager : MonoBehaviour
     public void ResetForNewGame()
     {
         endingStarted = false;
+        noticeShown = false;
         CurrentEnding = EndingType.None;
+
+        // "자료를 다 본 뒤의 한 줄"(ItemData.csv의 AfterViewLine)은 아이템당 한 번만 뜨는데,
+        // 그 기록은 게임을 끄지 않으면 남아 있다. 새로 시작하면 다시 뜨도록 여기서 잊는다.
+        if (DocumentViewerController.Instance != null)
+        {
+            DocumentViewerController.Instance.ForgetAfterViewLines();
+        }
     }
 }

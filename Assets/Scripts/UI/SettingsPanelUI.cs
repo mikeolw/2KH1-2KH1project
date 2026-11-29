@@ -17,7 +17,7 @@ using static UIKit;   // CreateText, PlaceTopLeft, AddRect, Stretch ... (UIKit.c
 // 그래서 씬을 오가지 않고, 이 스크립트가 설정 화면 전체를 코드로 만들어 켜고 끈다.
 // 배치를 전부 코드가 정하므로 항목을 추가해도 잘리거나 겹치지 않는다.
 //
-// ===== 화면 구성 (Figma "Screen / Settings" - 청회색 테마) =====
+// ===== 화면 구성 (Figma "Screen / Settings" - 검정 테마) =====
 //   [화면 전체를 덮는 어두운 막 + 패널 그림(SettingsPanel.png)]
 //     [가운데 패널 960x800]
 //        ── SETTINGS / 환경설정
@@ -65,20 +65,20 @@ public class SettingsPanelUI : MonoBehaviour
     private const float ButtonHeight = 54f;
 
     // ===== 색 =====
-    private static readonly Color Accent = UITheme.Accent;       // 8FA4B7 청회색 강조
-    private static readonly Color TitleColor = UITheme.Title;   // E4EAEF 제목
-    private static readonly Color KickerColor = UITheme.Kicker;  // 6F8496 SETTINGS
-    private static readonly Color LabelColor = UITheme.Label;   // C9D5E0 항목 이름/값
-    private static readonly Color ActiveColor = UITheme.Active;   // D9E3EB 고른 것
-    private static readonly Color DimColor = UITheme.Muted;     // 6C7C8B 안 고른 것
-    private static readonly Color HintColor = UITheme.Hint;    // 7B8A98 안내 문구
-    private static readonly Color ButtonTextColor = UITheme.ButtonText;   // A9BAC9
-    private static readonly Color PrimaryTextColor = UITheme.PrimaryText;  // 0F151B
-    private static readonly Color RowLineColor = UITheme.WithAlpha(UITheme.Divider, 0.6f);  // 2A3540
+    private static readonly Color Accent = UITheme.Accent;       // A1A1A1 회색 강조
+    private static readonly Color TitleColor = UITheme.Title;   // E9E9E9 제목
+    private static readonly Color KickerColor = UITheme.Kicker;  // 818181 SETTINGS
+    private static readonly Color LabelColor = UITheme.Label;   // D3D3D3 항목 이름/값
+    private static readonly Color ActiveColor = UITheme.Active;   // E1E1E1 고른 것
+    private static readonly Color DimColor = UITheme.Muted;     // 7A7A7A 안 고른 것
+    private static readonly Color HintColor = UITheme.Hint;    // 888888 안내 문구
+    private static readonly Color ButtonTextColor = UITheme.ButtonText;   // B7B7B7
+    private static readonly Color PrimaryTextColor = UITheme.PrimaryText;  // 141414
+    private static readonly Color RowLineColor = UITheme.WithAlpha(UITheme.Divider, 0.6f);  // 333333
     // 그림이 없을 때만 쓰는 색
-    private static readonly Color PanelColor = UITheme.Panel;   // 10161D
-    private static readonly Color TrackColor = UITheme.Line;          // 34414D
-    private static readonly Color OnFillColor = UITheme.OnFill;         // 243140
+    private static readonly Color PanelColor = UITheme.Panel;   // 151515
+    private static readonly Color TrackColor = UITheme.Line;          // 3F3F3F
+    private static readonly Color OnFillColor = UITheme.OnFill;         // 2F2F2F
 
     // 그림 경로 (Resources 기준)
     private const string ArtFolder = "Illusts/UI/Settings/";
@@ -93,6 +93,13 @@ public class SettingsPanelUI : MonoBehaviour
     private TMP_Text fontPreviewText;
     private Button mainMenuButton;
     private GameObject confirmDialog;   // "정말 나가시겠습니까?" 확인 창 (화면 가운데)
+
+    // 확인 창 안의 부품들. 글자 높이를 재서 다시 쌓으려면(LayoutConfirmDialog) 들고 있어야 한다.
+    private RectTransform confirmBox;
+    private TMP_Text confirmTitle;
+    private TMP_Text confirmBody;
+    private RectTransform confirmCancelRt;
+    private RectTransform confirmOkRt;
 
     // 열 때마다 모든 항목을 현재 설정값으로 다시 맞추기 위한 갱신 함수 목록.
     private readonly List<System.Action> refreshActions = new List<System.Action>();
@@ -183,24 +190,22 @@ public class SettingsPanelUI : MonoBehaviour
         // ([돌아가기]와 같음). 확인 창이 나중에 열리므로 ModalStack이 확인 창부터 닫아 준다.
         panel = CreateWindow(canvas.transform, "SettingsPanel", UILayer.Panel, Close);
 
-        // ----- 패널 그림 (1440x1080 한 장: 패널 + 그림자 + 위쪽 강조선 + 구분선) -----
-        var panelArt = LoadSprite("SettingsPanel");
-        if (panelArt != null)
-        {
-            var art = new GameObject("PanelArt", typeof(RectTransform), typeof(Image));
-            art.transform.SetParent(panel.transform, false);
-            var artRt = art.GetComponent<RectTransform>();
-            artRt.anchorMin = artRt.anchorMax = artRt.pivot = new Vector2(0.5f, 0.5f);
-            artRt.sizeDelta = new Vector2(1440f, 1080f);
-            artRt.anchoredPosition = Vector2.zero;
-            var artImg = art.GetComponent<Image>();
-            artImg.sprite = panelArt;
-            artImg.raycastTarget = false;
-        }
-        else
-        {
-            Debug.LogWarning("[SettingsPanelUI] 설정 화면 그림을 찾을 수 없어 색 도형으로 그립니다: Assets/Resources/" + ArtFolder + "SettingsPanel.png");
-        }
+        // ----- 패널 바탕 (SettingsPanel.png 을 쓰지 않고 코드로 그린다) -----
+        //
+        // ===== 왜 그림을 안 쓰나 (모서리가 어긋나던 원인) =====
+        // 예전에는 1440x1080 짜리 SettingsPanel.png 를 뒤에 한 장 깔고, 그 위에 도트
+        // 테두리만 그렸다. 그런데 그림 속 패널은 모서리가 "직각"인 직사각형인데
+        // 도트 테두리는 모서리를 계단으로 "깎는다". 두 모양이 달라서, 깎여 나간
+        // 삼각형 자리에 그림의 직각 모서리가 1px씩 삐져나와 지저분하게 보였다.
+        //
+        // 그림을 조사해 보니 들어 있는 것이 이게 전부였다:
+        //   - 단색 #151515 바탕            -> PanelColor (아래 boxImg.color)
+        //   - 사방 1px #464646 테두리      -> 도트 테두리가 대신한다 (UIKit.PixelOutline)
+        //   - #A1A1A1 강조선 120x3 (위)    -> 아래 TopAccent
+        //   - #333333 구분선 2개 (188/666) -> 아래 TabDivider / FooterDivider
+        //   - 바깥쪽 흐릿한 그림자          -> 뒤에 검은 막이 97%로 깔려 있어 어차피 안 보인다
+        // 전부 코드로 그릴 수 있어서, 바탕과 테두리를 같은 도트 상자 모양으로 맞췄다.
+        // 그림 파일 자체는 지우지 않고 그대로 두었다.
 
         // ----- 가운데 패널 (글자/조작 칸을 얹는 자리) -----
         var box = new GameObject("Box", typeof(RectTransform), typeof(Image));
@@ -211,16 +216,19 @@ public class SettingsPanelUI : MonoBehaviour
         // 그림 속 패널은 화면 가운데보다 20px 아래(y140~940)에 있다.
         boxRt.anchoredPosition = new Vector2(0f, -(140f + BoxHeight / 2f - 540f));
         var boxImg = box.GetComponent<Image>();
-        boxImg.color = panelArt != null ? new Color(0f, 0f, 0f, 0f) : PanelColor;
+        boxImg.color = PanelColor;
         boxImg.raycastTarget = false;
 
-        if (panelArt == null)
-        {
-            // 그림에 들어 있는 선들을 대신 그린다.
-            AddRect(box.transform, "TopAccent", Pad, 0f, 120f, 3f, Accent);
-            AddRect(box.transform, "TabDivider", Pad, 188f, BoxWidth - Pad * 2f, 1f, RowLineColor);
-            AddRect(box.transform, "FooterDivider", Pad, BoxHeight - ContentBottom, BoxWidth - Pad * 2f, 1f, RowLineColor);
-        }
+        // 창의 가장 바깥선: 창·버튼 공통 도트(픽셀아트) 테두리.
+        // 바탕(MakePixelBox)과 바깥선(PixelOutline)이 "같은" 도트 상자 모양이어야
+        // 모서리가 어긋나지 않는다. 둘 중 하나만 깎으면 위 주석의 그 문제가 다시 난다.
+        UIKit.MakePixelBox(boxImg);        // 바탕 모서리를 계단으로 깎는다
+        UIKit.PixelOutline(boxRt, UITheme.Line);
+
+        // 예전에 그림(SettingsPanel.png)에 그려져 있던 선들.
+        AddRect(box.transform, "TopAccent", Pad, 0f, 120f, 3f, Accent);
+        AddRect(box.transform, "TabDivider", Pad, 188f, BoxWidth - Pad * 2f, 1f, RowLineColor);
+        AddRect(box.transform, "FooterDivider", Pad, BoxHeight - ContentBottom, BoxWidth - Pad * 2f, 1f, RowLineColor);
 
         // ----- 머리말 -----
         var kicker = CreateLabel(box.transform, "Kicker", "SETTINGS", 14, TextAlignmentOptions.TopLeft);
@@ -477,15 +485,34 @@ public class SettingsPanelUI : MonoBehaviour
         var page = CreatePage(Category.Text);
         float y = 0f;
 
-        y = CreateOptionRow(page, y, "글꼴", FontManager.FontOptionNames,
+        // ===== 글꼴 =====
+        // 고를 수 있는 것은 도트(Neo둥근모)와 바탕 둘뿐이다. 바탕은 플레이어 컴퓨터에 설치된
+        // 글꼴을 빌려 쓴다(FontManager 참고). 없는 컴퓨터도 있으니, 먼저 있는지 알아보고
+        // 없으면 이름 뒤에 "(없음)"을 붙인다.
+        // 예전에는 없는 글꼴을 골라도 화면이 아무 반응이 없어서(기본 글꼴이 그대로 보인다)
+        // 플레이어는 설정이 고장난 줄 알았다. 경고는 콘솔에만 나가서 볼 수도 없었다.
+        bool anyFontMissing = false;
+        if (FontManager.Instance != null)
+        {
+            FontManager.Instance.ProbeFontAvailability();
+            anyFontMissing = FontManager.Instance.AnyFontMissing();
+        }
+
+        y = CreateOptionRow(page, y, "글꼴", FontManager.FontOptionLabels,
             () => Settings.fontIndex,
-            v => SettingsManager.Instance.SetFontIndex(v));
+            v => { SettingsManager.Instance.SetFontIndex(v); UpdateFontPreview(); });
 
-        y = CreateSliderRow(page, y, "글씨 크기", 0.7f, 1.6f,
-            () => Settings.fontScale,
-            v => { SettingsManager.Instance.SetFontScale(v); UpdateFontPreview(); },
-            percent: false, suffix: "배");
+        // 없는 글꼴이 하나라도 있을 때만 왜 그런지 알려 준다.
+        if (anyFontMissing)
+        {
+            CreateNoteRow(page, y,
+                $"{FontManager.MissingMark.Trim()} 표시된 글꼴은 이 컴퓨터에 설치되어 있지 않습니다.\n"
+                + "고르면 기본 글꼴(도트)로 보입니다.");
+            y += NoteHeight;
+        }
 
+        // (삭제됨) "글씨 크기" 슬라이더가 여기 있었다. 기능을 없앴다.
+        // 미리보기 줄은 남겨 둔다 - 고른 글꼴이 실제로 어떻게 보이는지 알려 주는 역할이다.
         fontPreviewText = CreateNoteRow(page, y, "");
         y += NoteHeight;
         UpdateFontPreview();
@@ -784,11 +811,19 @@ public class SettingsPanelUI : MonoBehaviour
         return note;
     }
 
+    // 고른 글꼴이 실제로 어떻게 보이는지 보여주는 한 줄.
+    // 글꼴 자체는 FontManager가 화면의 모든 글자에 입히므로(이 줄도 포함) 여기서는
+    // 문장과 글꼴 이름만 채워 둔다.
     private void UpdateFontPreview()
     {
         if (fontPreviewText == null) return;
-        float scale = Settings.fontScale;
-        fontPreviewText.text = $"미리보기 ({scale:0.0}배) — 다시 만난 그 애는 여전히 정의의 용사를 말했다.";
+
+        int i = Settings.fontIndex;
+        string name = i >= 0 && i < FontManager.FontOptionNames.Length
+            ? FontManager.FontOptionNames[i]
+            : FontManager.FontOptionNames[0];
+
+        fontPreviewText.text = $"미리보기 ({name}) — 다시 만난 그 애는 여전히 정의의 용사를 말했다.";
     }
 
     private void RefreshAllControls()
@@ -811,6 +846,10 @@ public class SettingsPanelUI : MonoBehaviour
         }
         confirmDialog.SetActive(true);
         confirmDialog.transform.SetAsLastSibling();
+
+        // 창을 만든 뒤에 글꼴/글씨 크기가 바뀌었을 수 있으므로, 띄울 때마다 다시 쌓는다.
+        // (여기서는 FontManager가 이미 글꼴을 입힌 뒤라 실제 크기로 잴 수 있다)
+        LayoutConfirmDialog();
     }
 
     private void GoToMainMenu()
@@ -831,10 +870,23 @@ public class SettingsPanelUI : MonoBehaviour
     //        메인 화면으로 나가시겠습니까?
     //        저장하지 않은 진행 상황은 사라집니다.
     //                         [취소] [나가기]
-    private const float ConfirmWidth = 520f;
-    private const float ConfirmHeight = 260f;
+    // ===== 왜 가로를 600까지 넓혔나 =====
+    // 도트 글꼴을 쓰면 FontManager.SnapToPixelGrid가 글씨 크기를 16의 배수로 맞춘다.
+    // 제목에 적어 둔 24는 실제로는 32로 올라간다(round(24/16)=2). 한글은 글자 하나가
+    // 글씨 크기만큼 넓어서, "메인 화면으로 나가시겠습니까?"는 32px에서 약 465px를 쓴다.
+    // 예전 가로 520(안쪽 440)으로는 모자라 두 줄이 되었고, 그 둘째 줄이 아래 설명 글자와
+    // 겹쳤다. 600(안쪽 520)이면 한 줄에 들어간다.
+    private const float ConfirmWidth = 600f;
+
+    // 최소 높이. 글자가 길어지면 LayoutConfirmDialog가 이보다 키운다.
+    private const float ConfirmMinHeight = 260f;
     private const float ConfirmPad = 40f;
     private const float ConfirmButtonWidth = 180f;
+
+    // 세로로 쌓는 간격 (상자 위 -> 제목 -> 설명 -> 버튼)
+    private const float ConfirmTitleTop = 44f;    // 상자 위에서 제목까지
+    private const float ConfirmTitleGap = 14f;    // 제목 아래 -> 설명
+    private const float ConfirmBodyGap = 26f;     // 설명 아래 -> 버튼
 
     private void BuildConfirmDialog(Transform parent)
     {
@@ -849,40 +901,80 @@ public class SettingsPanelUI : MonoBehaviour
         box.transform.SetParent(confirmDialog.transform, false);
         var boxRt = box.GetComponent<RectTransform>();
         boxRt.anchorMin = boxRt.anchorMax = boxRt.pivot = new Vector2(0.5f, 0.5f);
-        boxRt.sizeDelta = new Vector2(ConfirmWidth, ConfirmHeight);
+        boxRt.sizeDelta = new Vector2(ConfirmWidth, ConfirmMinHeight);
         boxRt.anchoredPosition = Vector2.zero;
+        confirmBox = boxRt;
         var boxImg = box.GetComponent<Image>();
         boxImg.color = new Color(PanelColor.r, PanelColor.g, PanelColor.b, 1f);
         boxImg.raycastTarget = true;
         // 1px 테두리 (패널 그림의 테두리 색)
         var outline = box.GetComponent<Outline>();
-        outline.effectColor = new Color(0.227f, 0.282f, 0.333f);   // 3A4855
+        outline.effectColor = new Color(0.274f, 0.274f, 0.274f);   // 464646 (UITheme.LineStrong)
         outline.effectDistance = new Vector2(1f, -1f);
 
         AddRect(box.transform, "TopAccent", ConfirmPad, 0f, 120f, 3f, Accent);
 
-        var title = CreateLabel(box.transform, "Title", "메인 화면으로 나가시겠습니까?", 24, TextAlignmentOptions.TopLeft);
-        PlaceTopLeft(title.rectTransform, ConfirmPad, 44f, ConfirmWidth - ConfirmPad * 2f, 36f);
-        title.fontStyle = FontStyles.Bold;
-        title.color = TitleColor;
+        confirmTitle = CreateLabel(box.transform, "Title", "메인 화면으로 나가시겠습니까?", 24, TextAlignmentOptions.TopLeft);
+        confirmTitle.fontStyle = FontStyles.Bold;
+        confirmTitle.color = TitleColor;
 
-        var body = CreateLabel(box.transform, "Body", "저장하지 않은 진행 상황은 사라집니다.", 17, TextAlignmentOptions.TopLeft);
-        PlaceTopLeft(body.rectTransform, ConfirmPad, 92f, ConfirmWidth - ConfirmPad * 2f, 28f);
-        body.color = HintColor;
+        confirmBody = CreateLabel(box.transform, "Body", "저장하지 않은 진행 상황은 사라집니다.", 17, TextAlignmentOptions.TopLeft);
+        confirmBody.color = HintColor;
 
-        float by = ConfirmHeight - ConfirmPad + 8f - ButtonHeight;
         var cancel = CreateButton(box.transform, "Btn_Cancel", "취소", "Button_Secondary", new Color(0f, 0f, 0f, 0f),
                                   () => confirmDialog.SetActive(false));
-        PlaceTopLeft(cancel.GetComponent<RectTransform>(), ConfirmWidth - ConfirmPad - ConfirmButtonWidth * 2f - 12f, by, ConfirmButtonWidth, ButtonHeight);
+        confirmCancelRt = cancel.GetComponent<RectTransform>();
 
         var ok = CreateButton(box.transform, "Btn_Confirm", "나가기", "Button_Primary", Accent, GoToMainMenu);
-        PlaceTopLeft(ok.GetComponent<RectTransform>(), ConfirmWidth - ConfirmPad - ConfirmButtonWidth, by, ConfirmButtonWidth, ButtonHeight);
+        confirmOkRt = ok.GetComponent<RectTransform>();
         var okText = ok.GetComponentInChildren<TMP_Text>();
         okText.fontStyle = FontStyles.Bold;
         okText.color = PrimaryTextColor;
 
+        // 자리는 고정 좌표가 아니라 실제 글자 높이를 재서 정한다 (아래 LayoutConfirmDialog).
+        LayoutConfirmDialog();
+
         confirmDialog.SetActive(false);
         ModalStack.Register(confirmDialog, () => confirmDialog.SetActive(false));
+    }
+
+    // ===== 확인 창 안을 다시 쌓는다 =====
+    //
+    // 왜 고정 좌표를 쓰지 않는가:
+    // 예전에는 제목을 y=44, 설명을 y=92에 숫자로 박아 두었다. 그런데 도트 글꼴일 때는
+    // FontManager.SnapToPixelGrid가 글씨 크기를 16의 배수로 바꿔서(24 -> 32) 코드에 적은
+    // 값 그대로 나오지 않는다. 그래서 제목이 두 줄이 되는 순간 둘째 줄이 설명 글자를 덮어썼다.
+    //
+    // 이제는 TMP에게 "이 가로폭에서 이 글자가 몇 픽셀 높이가 되냐"를 직접 물어보고
+    // (GetPreferredValues) 그 높이만큼 아래로 내려가며 쌓는다. 글꼴이 바뀌어도 겹치지 않고,
+    // 필요하면 상자 자체가 세로로 늘어난다.
+    private void LayoutConfirmDialog()
+    {
+        if (confirmBox == null || confirmTitle == null || confirmBody == null) return;
+
+        float inner = ConfirmWidth - ConfirmPad * 2f;
+
+        // 두 번째 인수가 가로 제한이다. 이 폭에서 줄바꿈이 몇 번 일어나는지까지 계산해 준다.
+        float titleH = Mathf.Ceil(confirmTitle.GetPreferredValues(confirmTitle.text, inner, 0f).y);
+        float bodyH = Mathf.Ceil(confirmBody.GetPreferredValues(confirmBody.text, inner, 0f).y);
+
+        float y = ConfirmTitleTop;
+        PlaceTopLeft(confirmTitle.rectTransform, ConfirmPad, y, inner, titleH);
+
+        y += titleH + ConfirmTitleGap;
+        PlaceTopLeft(confirmBody.rectTransform, ConfirmPad, y, inner, bodyH);
+
+        y += bodyH + ConfirmBodyGap;
+        if (confirmCancelRt != null)
+            PlaceTopLeft(confirmCancelRt, ConfirmWidth - ConfirmPad - ConfirmButtonWidth * 2f - 12f,
+                         y, ConfirmButtonWidth, ButtonHeight);
+        if (confirmOkRt != null)
+            PlaceTopLeft(confirmOkRt, ConfirmWidth - ConfirmPad - ConfirmButtonWidth,
+                         y, ConfirmButtonWidth, ButtonHeight);
+
+        // 버튼 아래로 여백(ConfirmPad)까지 넣은 높이. 짧으면 최소 높이를 쓴다.
+        float needed = y + ButtonHeight + ConfirmPad;
+        confirmBox.sizeDelta = new Vector2(ConfirmWidth, Mathf.Max(ConfirmMinHeight, needed));
     }
 
     // ---------------------------------------------------------------------------------
@@ -900,6 +992,9 @@ public class SettingsPanelUI : MonoBehaviour
     // (그림이 없을 때 투명색이면 버튼 테두리가 안 보이므로 옅은 선 색으로 바꿔 준다)
     private void SetImage(Image img, string spriteName, Color fallbackColor)
     {
+        // 버튼·토글처럼 모양이 "상자"일 뿐인 부품은 그림 대신 도트 상자로 그린다 (UIKit.TryPixelBoxPart).
+        if (UIKit.TryPixelBoxPart(img, spriteName)) return;
+
         var sprite = LoadSprite(spriteName);
         img.sprite = sprite;
         img.type = Image.Type.Simple;
@@ -954,9 +1049,10 @@ public class SettingsPanelUI : MonoBehaviour
         btn.transition = Selectable.Transition.ColorTint;
         var colors = btn.colors;
         colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(0.9f, 0.94f, 1f);
+        // 마우스 올림·누름 틴트도 무채색으로 (예전엔 푸른빛 흰색이었다).
+        colors.highlightedColor = new Color(0.936f, 0.936f, 0.936f);
         colors.selectedColor = Color.white;
-        colors.pressedColor = new Color(0.72f, 0.76f, 0.82f);
+        colors.pressedColor = new Color(0.756f, 0.756f, 0.756f);
         colors.colorMultiplier = 1f;
         btn.colors = colors;
 

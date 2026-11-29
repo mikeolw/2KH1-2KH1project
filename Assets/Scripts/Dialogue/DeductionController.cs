@@ -307,19 +307,20 @@ public class DeductionController : MonoBehaviour
     }
 
     // ---------------------------------------------------------------------------------
-    // 단서 다시 보기 (수첩 / 가방)
+    // 단서 다시 보기 (가방)
     // ---------------------------------------------------------------------------------
     // 추리는 한 문제라도 틀리면 바로 배드엔딩이라, 문제를 푸는 동안 모은 단서를 다시 볼 수
-    // 있어야 한다. 문제(보기)가 떠 있는 동안 화면 위쪽 가운데에 안내 문구와 [수첩 보기]
-    // [가방 보기] 버튼을 띄운다. 수첩/가방을 열었다 닫으면 같은 문제로 돌아온다
-    // (보기 패널은 그대로 켜져 있고, 수첩/가방 화면이 그 위를 덮을 뿐이다).
-    // 씬을 건드리지 않고 캔버스 아래에 코드로 만든다 (NotePanelUI 등과 같은 방식).
+    // 있어야 한다. 문제(보기)가 떠 있는 동안 화면 위쪽 가운데에 안내 문구와
+    // [가방 보기] 버튼을 띄운다. 가방을 열었다 닫으면 같은 문제로 돌아온다
+    // (보기 패널은 그대로 켜져 있고, 가방 화면이 그 위를 덮을 뿐이다).
+    // 씬을 건드리지 않고 캔버스 아래에 코드로 만든다 (InventoryPanelUI 등과 같은 방식).
     private const string ClueToolsName = "__DeductionClueTools";
-    private static readonly Color ToolsPanelColor = new Color(0x0C / 255f, 0x11 / 255f, 0x17 / 255f, 0.96f);
-    private static readonly Color ToolsHintColor = new Color32(0x9F, 0xB2, 0xC3, 0xFF);
-    private static readonly Color ToolsButtonColor = new Color32(0x1A, 0x23, 0x2D, 0xFF);
-    private static readonly Color ToolsButtonHover = new Color32(0x26, 0x33, 0x40, 0xFF);
-    private static readonly Color ToolsButtonText = new Color32(0xD9, 0xE3, 0xEB, 0xFF);
+    // 색은 UITheme과 같은 무채색 단계다 (예전 청회색에서 색기만 뺐고 밝기는 그대로다).
+    private static readonly Color ToolsPanelColor = new Color(0x10 / 255f, 0x10 / 255f, 0x10 / 255f, 0.96f);
+    private static readonly Color ToolsHintColor = new Color32(0xAF, 0xAF, 0xAF, 0xFF);
+    private static readonly Color ToolsButtonColor = new Color32(0x22, 0x22, 0x22, 0xFF);
+    private static readonly Color ToolsButtonHover = new Color32(0x31, 0x31, 0x31, 0xFF);
+    private static readonly Color ToolsButtonText = new Color32(0xE1, 0xE1, 0xE1, 0xFF);
     private GameObject clueTools;
 
     private void ShowClueTools(bool show)
@@ -360,7 +361,7 @@ public class DeductionController : MonoBehaviour
         var hintGo = new GameObject("Hint", typeof(RectTransform));
         hintGo.transform.SetParent(clueTools.transform, false);
         var hint = hintGo.AddComponent<TextMeshProUGUI>();
-        hint.text = "수첩과 가방에서 단서를 다시 확인할 수 있다.";
+        hint.text = "가방에서 단서를 다시 확인할 수 있다.";
         hint.fontSize = 20;
         hint.color = ToolsHintColor;
         hint.alignment = TextAlignmentOptions.MidlineLeft;
@@ -369,7 +370,7 @@ public class DeductionController : MonoBehaviour
         var hintLe = hintGo.AddComponent<LayoutElement>();
         hintLe.minHeight = 48f;
 
-        AddClueButton("수첩 보기", () => { if (UIManager.Instance != null) UIManager.Instance.ToggleNote(); });
+        // 예전에는 [수첩 보기] 버튼도 함께 있었다. 수첩 기능을 없앴으므로 가방만 남는다.
         AddClueButton("가방 보기", () => { if (UIManager.Instance != null) UIManager.Instance.ToggleInventory(); });
 
         UIFontHelper.ApplyToChildren(clueTools);

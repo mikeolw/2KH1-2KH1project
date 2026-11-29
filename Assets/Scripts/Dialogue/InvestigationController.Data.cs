@@ -14,7 +14,7 @@ public partial class InvestigationController
     //   1) Assets/StreamingAssets/Stage/InvestigationStage.csv  (git으로 공유 - 스토리 없음, 배치 도구가 고친다)
     //        컬럼: InvestigationId,HotspotKey,Type,Sprite
     //        - 화면에 어떤 오브젝트가 있는지와 그 종류, 그림. 이 파일에 있는 것만 화면에 나타난다.
-    //        - HotspotKey : 오브젝트를 구분하는 이름. 조사기록(NoteEntries.csv)에서 이 이름으로 가리킨다.
+    //        - HotspotKey : 오브젝트를 구분하는 이름. 화면ID와 짝지어 조사 진행 기록의 열쇠로 쓴다.
     //        - Type       : Item(획득) / Description(설명만) / Talk(말 걸기) / Standing·Prop(장식)
     //        - Sprite     : 배경 위에 올릴 그림 파일 이름
     //        - 특수 키 Background  : 이 조사 화면의 배경 그림 (Sprite 칸에 배경 파일 이름)

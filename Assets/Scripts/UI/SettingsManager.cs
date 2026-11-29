@@ -15,7 +15,6 @@ using UnityEngine;
 //   sfxVolume     -> AudioManager가 SFX AudioSource들에 반영
 //   windowed      -> Screen.SetResolution + AspectRatioKeeper(검은 여백 처리)
 //   fontIndex     -> FontManager가 화면의 모든 TMP 텍스트 글꼴 교체
-//   fontScale     -> FontManager가 화면의 모든 TMP 텍스트 크기 배율 적용
 //   textSpeedLevel/autoAdvance -> DialogueSystem이 대사 출력할 때 직접 읽어감
 public class SettingsManager : MonoBehaviour
 {
@@ -94,7 +93,53 @@ public class SettingsManager : MonoBehaviour
         // JsonUtility는 저장된 문자열이 깨져 있으면 null을 반환할 수 있다. 방어 코드.
         if (Current == null) Current = new GameSettings();
 
+        MigrateFontIndex();
+
         Apply();
+    }
+
+    // 지금 쓰는 글꼴 번호 체계의 판 번호 (GameSettings.fontSchemeVersion 주석 참고).
+    private const int CurrentFontScheme = 1;
+
+    // ===== 예전에 저장된 글꼴 번호를 지금 번호로 옮긴다 =====
+    // 글꼴 목록에서 "맑은 고딕"과 "굴림"을 뺐다. 예전 번호는 이랬다:
+    //   0 = 도트 / 1 = 맑은 고딕 / 2 = 바탕 / 3 = 굴림
+    // 지금은 0 = 도트 / 1 = 바탕 뿐이다. 그대로 두면 예전에 "바탕"(2)을 골라 뒀던 사람은
+    // 목록에 없는 번호를 들고 있게 되어, 설정 화면에서 아무 항목도 선택돼 보이지 않는다.
+    //
+    // 판 번호를 꼭 봐야 하는 이유: 번호만 보고 옮기면 "지금 체계의 1(바탕)"도 예전
+    // "맑은 고딕"으로 오해해서 도트로 되돌려 버린다. 그러면 바탕을 골라도 게임을 다시 켤
+    // 때마다 도트로 돌아간다. 그래서 한 번 옮긴 뒤에는 판 번호를 올려 두고 다시 손대지 않는다.
+    private void MigrateFontIndex()
+    {
+        if (Current.fontSchemeVersion >= CurrentFontScheme)
+        {
+            // 이미 지금 체계다. 목록을 벗어난 값만 가둔다(설정 파일을 손으로 고친 경우 등).
+            Current.fontIndex = Mathf.Clamp(Current.fontIndex, 0, FontManager.FontOptionNames.Length - 1);
+            return;
+        }
+
+        int old = Current.fontIndex;
+        if (old == 2)
+        {
+            Current.fontIndex = 1;                  // 예전 바탕 -> 지금 바탕
+        }
+        else if (old == 1 || old == 3)
+        {
+            Current.fontIndex = 0;                  // 맑은 고딕 / 굴림 -> 삭제됨, 도트로
+            Debug.Log($"[SettingsManager] 목록에서 빠진 글꼴 번호({old})가 저장돼 있어 도트로 되돌렸습니다.");
+        }
+        else
+        {
+            Current.fontIndex = Mathf.Clamp(old, 0, FontManager.FontOptionNames.Length - 1);
+        }
+
+        // 한 번만 옮기면 되므로 판 번호를 올려서 바로 저장해 둔다.
+        // (저장하지 않고 두면 다음 실행 때 또 옮기려 들고, 그때는 지금 번호를 예전 번호로
+        //  오해하게 된다)
+        Current.fontSchemeVersion = CurrentFontScheme;
+        PlayerPrefs.SetString(PrefsKey, JsonUtility.ToJson(Current));
+        PlayerPrefs.Save();
     }
 
     // 현재 값을 PlayerPrefs에 저장하고 즉시 적용한다. SetXxx() 메서드들이 값 변경 후
@@ -247,8 +292,16 @@ public class SettingsManager : MonoBehaviour
     public void SetSfxVolume(float v) { Current.sfxVolume = Mathf.Clamp01(v); SaveAndApply(); }
     public void SetWindowed(bool v) { Current.windowed = v; SaveAndApply(); }
 
-    public void SetFontIndex(int v) { Current.fontIndex = Mathf.Max(0, v); SaveAndApply(); }
-    public void SetFontScale(float v) { Current.fontScale = Mathf.Clamp(v, 0.7f, 1.6f); SaveAndApply(); }
+    // 목록(FontManager.FontOptionNames) 밖의 번호가 들어오면 가둔다. 예전에는 Max(0, v)만
+    // 해서 목록보다 큰 번호도 그대로 저장됐고, 그러면 GetFont가 경고를 찍고 도트로 떨어졌다.
+    public void SetFontIndex(int v)
+    {
+        Current.fontIndex = Mathf.Clamp(v, 0, FontManager.FontOptionNames.Length - 1);
+        Current.fontSchemeVersion = CurrentFontScheme;
+        SaveAndApply();
+    }
+
+    // (삭제됨) SetFontScale - 환경설정의 "글씨 크기" 슬라이더가 쓰던 것. 기능을 없앴다.
 
     public void SetTextSpeedLevel(int v) { Current.textSpeedLevel = Mathf.Clamp(v, 0, 3); SaveAndApply(); }
     public void SetAutoAdvance(bool v) { Current.autoAdvance = v; SaveAndApply(); }

@@ -22,18 +22,17 @@ using static UIKit;   // CreateText, PlaceTopLeft, AddRect, Stretch ... (UIKit.c
 //   - "조합하기"를 누른 뒤 다른 아이템을 누르면 두 아이템을 합쳐본다.
 //     (예: SD카드를 고르고 조합하기 -> 카메라를 누르면 사진을 확인할 수 있다)
 //     합칠 수 없는 조합이면 "이 둘은 같이 쓸 수 없다"고 알려준다.
-//   - 카메라를 고르면 "작동하기" 버튼이 뜬다. 누르면 가방이 닫히고 카메라 화면이 열린다.
-//     (플레이 화면 퀵바의 카메라 버튼은 없앴다 - 카메라는 가방 안에서만 쓸 수 있다.
-//      OnOperateClicked / UIManager.OpenCamera / GameBootstrap.EnsurePanelUI 참고)
+//   - 카메라의 사진은 SD카드를 꽂은 뒤 "자세히 보기"로 펼쳐 본다.
+//     (예전에 있던 "작동하기" 버튼은 없앴다 - 아래 "도구로 분류되는 아이템" 참고)
 //
-// ===== 화면 구성 (Figma "Screen / Inventory" - 청회색 테마) =====
+// ===== 화면 구성 (Figma "Screen / Inventory" - 검정 테마) =====
 //   [검은 막 + 패널 그림(InventoryPanel.png, 패널 x160 y130 1120x820)]
 //     INVENTORY / 가방  N개                                   [X]
 //     ┌ 아이템 칸 4열 (132x132) ┐ │ [고른 아이템 그림]
 //     │  고른 칸 = 모서리 표시    │ │ 분류
 //     │  조합 재료 = 점선 + 재료1 │ │ 아이템 이름 / 설명
 //     └─────────────────────┘ │
-//     [안내 문구 줄]              │ [작동하기] [자세히 보기] [조합하기] (보이는 것만 아래부터 쌓기)
+//     [안내 문구 줄]              │ [자세히 보기] [조합하기] (보이는 것만 아래부터 쌓기)
 // 그림은 Assets/Resources/Illusts/UI/Inventory/ 와 Settings/ (버튼) 에 있다 (git 제외 - 드라이브 공유).
 // 그림이 없으면 같은 자리에 색 도형으로 대신 그린다.
 //
@@ -57,8 +56,6 @@ public class InventoryPanelUI : MonoBehaviour
     public Button viewDetailButton;
     [Tooltip("조합 모드로 들어가는 버튼")]
     public Button combineButton;
-    [Tooltip("카메라처럼 '작동'시킬 수 있는 아이템을 쓰는 버튼")]
-    public Button operateButton;
     [Tooltip("조합 결과나 안내 문구를 띄우는 텍스트")]
     public TMP_Text messageText;
 
@@ -107,22 +104,22 @@ public class InventoryPanelUI : MonoBehaviour
     private const float ButtonGap = 12f;
 
     // ===== 색 =====
-    private static readonly Color Accent = UITheme.Accent;       // 8FA4B7
-    private static readonly Color TitleColor = UITheme.Title;   // E4EAEF
-    private static readonly Color KickerColor = UITheme.Kicker;  // 6F8496
-    private static readonly Color LabelColor = UITheme.Label;   // C9D5E0
-    private static readonly Color ActiveColor = UITheme.Active;   // D9E3EB
-    private static readonly Color DimColor = UITheme.Muted;     // 6C7C8B
-    private static readonly Color HintColor = UITheme.Hint;    // 7B8A98
-    private static readonly Color ButtonTextColor = UITheme.ButtonText;   // A9BAC9
-    private static readonly Color PrimaryTextColor = UITheme.PrimaryText;  // 0F151B
+    private static readonly Color Accent = UITheme.Accent;       // A1A1A1
+    private static readonly Color TitleColor = UITheme.Title;   // E9E9E9
+    private static readonly Color KickerColor = UITheme.Kicker;  // 818181
+    private static readonly Color LabelColor = UITheme.Label;   // D3D3D3
+    private static readonly Color ActiveColor = UITheme.Active;   // E1E1E1
+    private static readonly Color DimColor = UITheme.Muted;     // 7A7A7A
+    private static readonly Color HintColor = UITheme.Hint;    // 888888
+    private static readonly Color ButtonTextColor = UITheme.ButtonText;   // B7B7B7
+    private static readonly Color PrimaryTextColor = UITheme.PrimaryText;  // 141414
     private static readonly Color PrimaryBadgeText = PrimaryTextColor;
     // 그림이 없을 때만 쓰는 색
-    private static readonly Color PanelColor = UITheme.Panel;   // 10161D
-    private static readonly Color SlotColor = UITheme.WithAlpha(UITheme.Surface, 0.9f);     // 0B1015
-    private static readonly Color SlotSelectedColor = UITheme.SurfaceHover;   // 18222D
-    private static readonly Color LineColor = UITheme.Divider;           // 2A3540
-    private static readonly Color OnFillColor = UITheme.OnFill;         // 243140
+    private static readonly Color PanelColor = UITheme.Panel;   // 151515
+    private static readonly Color SlotColor = UITheme.WithAlpha(UITheme.Surface, 0.9f);     // 0F0F0F
+    private static readonly Color SlotSelectedColor = UITheme.SurfaceHover;   // 212121
+    private static readonly Color LineColor = UITheme.Divider;           // 333333
+    private static readonly Color OnFillColor = UITheme.OnFill;         // 2F2F2F
     private static readonly Color MessageBarColor = UITheme.WithAlpha(UITheme.Surface, 0.6f);
 
     // 그림 경로 (Resources 기준)
@@ -201,6 +198,9 @@ public class InventoryPanelUI : MonoBehaviour
         foreach (var info in ItemDatabase.All)
         {
             if (!InventoryManager.Instance.HasItem(info.itemId)) continue;
+            // 얻기는 했지만 들고 다니는 물건이 아닌 것(ItemData.csv의 HideInBag 칸).
+            // 예) 자료실에서 읽은 "메모" - 사실을 알게 된 것이지 챙겨 온 물건이 아니다.
+            if (info.hideInBag) continue;
 
             CreateItemButton(info);
             count++;
@@ -223,7 +223,6 @@ public class InventoryPanelUI : MonoBehaviour
             if (categoryText != null) categoryText.text = "";
             SetButtonVisible(viewDetailButton, false);
             SetButtonVisible(combineButton, false);
-            SetButtonVisible(operateButton, false);
             return;
         }
 
@@ -478,9 +477,6 @@ public class InventoryPanelUI : MonoBehaviour
         // (조합 가능 여부는 눌러봐야 알 수 있고, 미리 알려주면 정답을 알려주는 셈이 된다).
         SetButtonVisible(combineButton, true);
 
-        // 카메라처럼 작동시킬 수 있는 아이템일 때만 "작동하기" 버튼을 보여준다.
-        SetButtonVisible(operateButton, IsOperable(itemId));
-
         UpdateCategoryText();
         UpdateSlotVisuals();
     }
@@ -492,7 +488,7 @@ public class InventoryPanelUI : MonoBehaviour
         if (string.IsNullOrEmpty(selectedItemId)) { categoryText.text = ""; return; }
 
         var info = ItemDatabase.Get(selectedItemId);
-        string kind = IsOperable(selectedItemId) ? "도구"
+        string kind = IsTool(selectedItemId) ? "도구"
             : info != null && info.viewerType != ItemDatabase.ItemViewerType.None ? "자료"
             : "증거물";
         bool isSource = combineMode && selectedItemId == combineSourceItemId;
@@ -508,7 +504,6 @@ public class InventoryPanelUI : MonoBehaviour
         if (categoryText != null) categoryText.text = "";
         SetButtonVisible(viewDetailButton, false);
         SetButtonVisible(combineButton, false);
-        SetButtonVisible(operateButton, false);
         UpdateSlotVisuals();
     }
 
@@ -522,42 +517,26 @@ public class InventoryPanelUI : MonoBehaviour
     }
 
     // ---------------------------------------------------------------------------------
-    // 아이템 작동 (카메라)
+    // 도구로 분류되는 아이템 (카메라)
     // ---------------------------------------------------------------------------------
-    // ===== 왜 가방 안에서만 쓰나? =====
-    // 예전에는 플레이 화면 하단 퀵바에 카메라 버튼이 있어서, 카메라를 줍기도 전에 언제든
-    // 카메라 화면을 열 수 있었다. 이제는 "가방에서 카메라를 고른 뒤 [작동하기]"를 눌러야만
-    // 쓸 수 있다. 가방에 카메라가 있어야 버튼이 보이므로, 자연스럽게 카메라를 얻은 뒤에만 쓸 수 있다.
-    // (퀵바의 카메라 버튼은 GameBootstrap이 숨긴다.)
+    // ===== [작동하기] 버튼은 없앴다 =====
+    // 예전에는 카메라를 고르면 [작동하기]가 떠서, 누르면 가방이 닫히고 사진 앨범 화면
+    // (UIManager.photoPanel)이 열렸다. 지금은 SD카드를 꽂은 카메라를 [자세히 보기]로
+    // 펼치면 그 사진들을 그대로 볼 수 있어서(ItemData.csv의 camera_with_photos -
+    // ViewerType=Photo), 같은 것을 두 길로 보여줄 이유가 없어 버튼을 뺐다.
+    // UIManager.OpenCamera()는 남아 있지만 이제 부르는 곳이 없다.
     //
-    // ===== 작동시킬 수 있는 아이템 =====
-    // 지금은 카메라 두 종류(SD카드 꽂기 전/후)뿐이다. 나중에 작동시킬 아이템이 늘어나면
-    // 아래 목록에 ItemId를 추가하고, OnOperateClicked()에 그 아이템이 할 일을 적으면 된다.
-    private static readonly HashSet<string> CameraItemIds = new HashSet<string>
+    // 아래 목록은 이름 위의 분류 표기(UpdateCategoryText)에만 쓴다 - 카메라는 자료나
+    // 증거물이 아니라 "도구"로 적는다. 작동시키는 기능이 아니라 분류용이다.
+    private static readonly HashSet<string> ToolItemIds = new HashSet<string>
     {
         "camera",               // 카메라
         "camera_with_photos",   // SD카드를 꽂은 카메라 (조합 결과)
     };
 
-    private static bool IsOperable(string itemId)
+    private static bool IsTool(string itemId)
     {
-        return !string.IsNullOrEmpty(itemId) && CameraItemIds.Contains(itemId);
-    }
-
-    // "작동하기" 버튼. 가방을 닫고 카메라 화면을 연다.
-    public void OnOperateClicked()
-    {
-        if (!IsOperable(selectedItemId)) return;
-
-        if (UIManager.Instance == null)
-        {
-            ShowMessage("지금은 카메라를 켤 수 없다.");
-            return;
-        }
-
-        // UIManager.OpenCamera()가 가방 패널을 닫으면 이 스크립트의 OnDisable이 불려
-        // 가방 화면(overlay)도 함께 사라진다.
-        UIManager.Instance.OpenCamera();
+        return !string.IsNullOrEmpty(itemId) && ToolItemIds.Contains(itemId);
     }
 
     // "조합하기" 버튼. 지금 고른 아이템을 첫 번째 재료로 잡고 조합 모드로 들어간다.
@@ -695,10 +674,10 @@ public class InventoryPanelUI : MonoBehaviour
     }
 
     // ===== 오른쪽 아래 버튼 정렬 =====
-    // [작동하기] [자세히 보기] [조합하기] 세 버튼은 아이템에 따라 보였다 숨었다 한다
-    // (카메라는 작동하기+조합하기, 서류는 자세히 보기+조합하기 ...).
+    // [자세히 보기] [조합하기] 두 버튼은 아이템에 따라 보였다 숨었다 한다
+    // (서류는 자세히 보기+조합하기, 그 외는 조합하기만 ...).
     // 자리를 고정해두면 숨은 버튼 자리가 빈칸으로 남아 어색하므로, 보이는 버튼만
-    // 오른쪽 페이지 아래에서부터 위로 빈틈없이 쌓는다 (순서는 위에서부터 작동/자세히/조합).
+    // 오른쪽 페이지 아래에서부터 위로 빈틈없이 쌓는다 (순서는 위에서부터 자세히/조합).
     // 코드로 만든 버튼일 때만 정렬하고, 인스펙터에서 직접 배치한 버튼이면 그 배치를 존중한다.
     private bool autoLayoutButtons;
 
@@ -707,7 +686,7 @@ public class InventoryPanelUI : MonoBehaviour
         if (!autoLayoutButtons) return;
 
         var visible = new List<Button>();
-        foreach (var button in new[] { operateButton, viewDetailButton, combineButton })
+        foreach (var button in new[] { viewDetailButton, combineButton })
         {
             if (button != null && button.gameObject.activeSelf) visible.Add(button);
         }
@@ -807,6 +786,12 @@ public class InventoryPanelUI : MonoBehaviour
         boxImg.raycastTarget = false;
 
         contentRoot = box.transform;
+
+        // 창의 가장 바깥선: 창·버튼 공통 도트(픽셀아트) 테두리.
+        // 패널 그림(panelArt)에는 또렷한 바깥선이 없고 가장자리가 부드럽게 흐려진
+        // 그림자뿐이라, 그림이 있든 없든 이 선은 항상 그린다.
+        if (panelArt == null) UIKit.MakePixelBox(boxImg);   // 바탕 모서리도 같이 계단으로 깎는다
+        UIKit.PixelOutline(boxRt, UITheme.Line);
 
         if (panelArt == null)
         {
@@ -919,23 +904,22 @@ public class InventoryPanelUI : MonoBehaviour
         selectedNameText.fontStyle = FontStyles.Bold;
         selectedNameText.color = TitleColor;
 
-        // 설명은 이름 아래부터 버튼 3개가 다 보일 때의 맨 위 버튼 직전까지.
+        // 설명은 이름 아래부터 버튼 2개가 다 보일 때의 맨 위 버튼 직전까지.
+        // (예전에는 [작동하기]까지 3개였다 - 그 버튼을 없애면서 설명 칸이 한 줄 더 넓어졌다)
         float descTop = 486f;
-        float buttonsTop = BoxHeight - Pad - (3f * ButtonHeight + 2f * ButtonGap);
+        float buttonsTop = BoxHeight - Pad - (2f * ButtonHeight + ButtonGap);
         selectedDescriptionText = CreateText("SelectedDescription", DetailX, descTop, DetailWidth, buttonsTop - descTop - 12f, 18, TextAlignmentOptions.TopLeft);
         selectedDescriptionText.color = LabelColor;
         selectedDescriptionText.lineSpacing = 18f;
         selectedDescriptionText.overflowMode = TextOverflowModes.Ellipsis;
 
-        // 버튼 셋의 실제 위치는 LayoutActionButtons()가 "보이는 것만 아래부터" 다시 잡는다.
-        operateButton = CreateActionButton("OperateButton", "작동하기", primary: true, OnOperateClicked);
-        viewDetailButton = CreateActionButton("ViewDetailButton", "자세히 보기", primary: false, OnViewDetailClicked);
+        // 버튼 둘의 실제 위치는 LayoutActionButtons()가 "보이는 것만 아래부터" 다시 잡는다.
+        viewDetailButton = CreateActionButton("ViewDetailButton", "자세히 보기", primary: true, OnViewDetailClicked);
         combineButton = CreateActionButton("CombineButton", "조합하기", primary: false, OnCombineClicked);
 
         // 코드로 만든 버튼이므로 자동 정렬을 켠다(인스펙터에서 배치한 버튼이면 이 줄에 오지 않는다).
         autoLayoutButtons = true;
 
-        SetButtonVisible(operateButton, false);
         SetButtonVisible(viewDetailButton, false);
         SetButtonVisible(combineButton, false);
 
@@ -959,7 +943,7 @@ public class InventoryPanelUI : MonoBehaviour
     // ---------------------------------------------------------------------------------
     // 기본 부품 만들기 (PlaceTopLeft, Stretch 등 공용 도우미는 UIKit.cs)
     // ---------------------------------------------------------------------------------
-    private void AddRect(string name, float x, float y, float w, float h, Color color)
+    private Image AddRect(string name, float x, float y, float w, float h, Color color)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Image));
         go.transform.SetParent(contentRoot, false);
@@ -967,6 +951,7 @@ public class InventoryPanelUI : MonoBehaviour
         var img = go.GetComponent<Image>();
         img.color = color;
         img.raycastTarget = false;
+        return img;
     }
 
     private Sprite LoadSprite(string path)
@@ -996,6 +981,9 @@ public class InventoryPanelUI : MonoBehaviour
 
     private void SetSlicedImage(Image img, string path, Color fallbackColor)
     {
+        // 버튼·토글처럼 모양이 "상자"일 뿐인 부품은 그림 대신 도트 상자로 그린다 (UIKit.TryPixelBoxPart).
+        if (UIKit.TryPixelBoxPart(img, path)) return;
+
         if (!slicedCache.TryGetValue(path, out var sliced))
         {
             var src = LoadSprite(path);
@@ -1081,8 +1069,9 @@ public class InventoryPanelUI : MonoBehaviour
         btn.transition = Selectable.Transition.ColorTint;
         var colors = btn.colors;
         colors.normalColor = Color.white;
-        colors.highlightedColor = new Color(0.9f, 0.94f, 1f);
-        colors.pressedColor = new Color(0.72f, 0.76f, 0.82f);
+        // 마우스 올림·누름 틴트도 무채색으로 (예전엔 푸른빛 흰색이었다).
+        colors.highlightedColor = new Color(0.936f, 0.936f, 0.936f);
+        colors.pressedColor = new Color(0.756f, 0.756f, 0.756f);
         colors.selectedColor = Color.white;
         colors.colorMultiplier = 1f;
         btn.colors = colors;

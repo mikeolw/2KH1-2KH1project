@@ -37,15 +37,8 @@ public class DialogueLine
     // 쌓여 있던 글을 지우고 이 줄을 화면 맨 위에서 시작한다. isLongMonologue가 TRUE인 줄에서만 의미가 있다.
     public bool longMonologueNewPage;
 
-    // 조사기록(수첩)을 실시간으로 갱신할지 여부. CSV의 NoteRealtime 칸.
-    //   off  : 이 줄부터 조사 내용이 수첩에 즉시 올라가지 않고 보류함에 쌓인다.
-    //   on   : 보류해둔 것을 한꺼번에 수첩에 올리고 다시 실시간 갱신으로 돌아간다.
-    //   (빈칸) : 아무것도 하지 않음 = 지금 상태 유지
-    //
-    // #07(회사 잠입 조사) 구간은 타임어택이 걸려 있어서, 조사할 때마다 수첩이 갱신되면
-    // 플레이어가 수첩만 들여다보게 되어 긴장감이 떨어진다. 그래서 그 구간 시작 줄에 off,
-    // 구간이 끝나는 줄에 on을 적어둔다 (NoteManager.cs 상단 주석 참고).
-    public string noteRealtime;
+    // (예전에는 수첩 실시간 갱신을 켜고 끄는 noteRealtime 칸이 여기 있었다. 수첩 기능을
+    //  없애면서 지웠다. CSV에 NoteRealtime 열이 남아 있어도 이제 아무도 읽지 않는다.)
 
     [Header("배경 / 캐릭터 스탠딩 (StageController.cs가 처리)")]
     // ===== 왜 Sprite가 아니라 "파일 이름 문자열"인가? =====
@@ -104,6 +97,26 @@ public class DialogueLine
     // 빈 값이면 Speaker 이름으로 자동 인식한다 (Dialogues/Characters.csv의 매핑 사용).
     // "none"이면 아무도 입을 움직이지 않는다 (나레이션 등).
     public string talkerSlot;
+
+    // ===== 종이질감 연출 (프롤로그 / 엔딩) =====
+    // 평소 화면 대신 "단색 종이 + 선화 + 계속 바뀌는 종이결"을 보여주는 연출이다.
+    // 자세한 것은 PaperEffectController.cs 맨 위 설명을 보면 된다.
+    //
+    // CSV의 Paper 칸:
+    //   (빈칸)  앞 줄 그대로        <- 대부분의 줄은 비워 둔다
+    //   White   흰 종이 + 검은 선화
+    //   Black   검은 종이 + 흰 선화
+    //   Off     연출 끄기 (평소 화면으로 돌아간다)
+    //
+    // 빈칸 이어받기는 CSV를 읽을 때 미리 계산해 둔다(DialogueSystem.ResolvePaperModes).
+    // 그래서 이 필드에는 "이 줄에서 실제로 적용할 값"이 이미 채워져 있다 - 세이브를 연출
+    // 도중에 불러와도 중간부터 바로 올바른 상태가 된다.
+    public PaperEffectController.Mode paperMode = PaperEffectController.Mode.Off;
+
+    // CSV의 PaperBackground 칸: 배경 그림도 선화로 같이 얹을지 (TRUE / FALSE).
+    // FALSE(기본)면 단색 종이만 깔리고 인물 선화만 보인다.
+    // Paper 칸과 마찬가지로 빈칸은 앞 줄 그대로다.
+    public bool paperBackground;
 
     [Header("사운드 연출 (선택)")]
     public AudioClip bgmToPlay;        // 재생할 BGM (예: 빗소리, 천둥소리)[cite: 2]
@@ -170,6 +183,12 @@ public class DialogueLine
     //   MinigameHint   : 키패드 아래에 작게 뜨는 힌트 한 줄. 비우면 힌트 줄이 안 나온다.
     public string minigameAnswer;
     public string minigameHint;
+
+    // ===== 미니게임 4: 리듬(OSU 방식) 전용 칸 - CSV의 MinigameNotes =====
+    // 노드를 몇 개 띄울지. 0(또는 빈 칸)이면 이 미니게임을 쓰지 않는다는 뜻이고,
+    // 1 이상이면 DialogueSystem이 RhythmMinigameController를 띄운다.
+    // 실패하면 이 행의 TargetEnding(minigameFailEnding)으로 간다.
+    public int minigameNoteCount;
 
     [Header("조사 모드 (선택)")]
     // CSV의 LineType이 "Investigate"인 행에서만 채워진다. isInvestigation이 true면

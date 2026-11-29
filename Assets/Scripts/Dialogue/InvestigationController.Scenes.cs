@@ -61,7 +61,18 @@ public partial class InvestigationController
         TextKey("BG_01_MyDesk", "Hotspot_Documents"),
         TextKey(ArchiveRoomScreenId, "Hotspot_Documents_F01L_01_Clue"),   // 계약서
         TextKey(ArchiveRoomScreenId, "Hotspot_Documents_F01R_07_Clue"),   // 업무기록 2001.07
-        TextKey(ArchiveRoomScreenId, "Hotspot_Documents_F01R_08_Clue"),   // 업무기록 2001.08
+        // 업무기록 2001.08은 단서 책이 아니게 됐다(2001.09와 같은 취급). 아이템을 주지
+        // 않으므로 뷰어를 건너뛸 일도 없어 목록에서 뺐다.
+
+        // ===== 한성 방의 SD카드 =====
+        // 누르면 그림이 화면 가득 확대됐는데, 확대해서 더 읽을 것이 있는 그림이 아니라
+        // 물건 그림 한 장뿐이라 다른 오브젝트처럼 대사만 보여주기로 했다.
+        // 아이템은 그대로 얻고(토스트로 안내), 가방에서는 여전히 펼쳐볼 수 있다.
+        //
+        // 경찰서의 지갑(BG_03_Police / Hotspot_Wallet)은 여기에 넣지 않는다 - 지갑에서
+        // 나오는 "낯선 번호가 적힌 쪽지"는 전화번호를 읽어야 하는 자료라서, 주울 때
+        // 크게 펼쳐 보여주는 쪽이 맞다.
+        TextKey("BG_04_Room_06", "Hotspot_SDCard"),      // 디지털카메라 SD카드
     };
 
     // ===== 이미 할 일을 끝낸 오브젝트를 다시 누르면 보여줄 "평소 대사"의 출처 =====
@@ -104,10 +115,27 @@ public partial class InvestigationController
         if (string.IsNullOrEmpty(screenId) || string.IsNullOrEmpty(hotspotKey)) return false;
 
         if (string.Equals(screenId, ArchiveRoomScreenId, StringComparison.OrdinalIgnoreCase))
-            return IsArchiveJunkBook(screenId, hotspotKey);
+            return IsArchiveJunkBook(screenId, hotspotKey)
+                && !ArchiveNoPenaltyBooks.Contains(hotspotKey.Trim());
 
         return WrongHotspots.Contains(TextKey(screenId, hotspotKey));
     }
+
+    // ===== 자료실에서 시간을 깎지 않는, 단서가 아닌 책 =====
+    // 업무기록 2001.08 / 2001.09는 단서를 주지 않아서 핫스팟 이름이 "_Clue"로 끝나지 않는다.
+    // 그래서 위 규칙대로라면 "엉뚱한 곳"이 되어 5초가 깎인다. 그런데 두 책의 대사는
+    //   "찾는 기록이 이 곳에 없는 것 같다. 기록이 이전된 걸까?"
+    // 로, 업무기록 2001.07에서 얻는 메모("이번 달 회의 기록이 사장실로 옮겨졌다")와 이어지는
+    // 길잡이다. 길을 알려주는 자리를 누른 쪽에 벌을 주는 셈이 되므로 이 둘만 빼 둔다.
+    // (사장실의 사장 책상 Hotspot_CEODesk를 WrongHotspots에서 뺀 것과 같은 이유다)
+    //
+    // 수첩 자동 메모는 그대로 건너뛴다 - IsArchiveJunkBook은 일부러 건드리지 않았다.
+    // 그 함수까지 빼면 누를 때마다 같은 줄이 수첩에 쌓인다(자동 메모는 중복을 걸러내지 않는다).
+    private static readonly HashSet<string> ArchiveNoPenaltyBooks = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "Hotspot_Documents_F01R_08",   // 업무기록 2001.08
+        "Hotspot_Documents_F01R_09",   // 업무기록 2001.09
+    };
 
     // 자료실 책 24권 중 단서가 아닌 21권인가. (단서 책만 핫스팟 이름이 "_Clue"로 끝난다)
     private static bool IsArchiveJunkBook(string screenId, string hotspotKey)
@@ -307,6 +335,58 @@ public partial class InvestigationController
             });
     }
 
+    // =================================================================================
+    // 화면의 사람 전원과 이야기를 마쳤을 때 나오는 혼잣말
+    // =================================================================================
+    // 조사 화면에 사람이 여러 명 있을 때, 그 전원과 이야기를 마친 순간 주인공이 한마디
+    // 한다. 이야기를 다 들어야 성립하는 판단("이 사람들은 믿을 수 없다")이므로 사람
+    // 하나하나에 붙일 수 없어, 마지막 사람과 이야기한 클릭에 이어 붙인다.
+    //
+    // 화면ID -> (이야기해야 하는 오브젝트 전원, 화자, 대사)
+    //
+    // ===== 왜 "처음 조사한 클릭"에서만 검사하나 =====
+    // Inspect()는 이 표를 firstInspectionOfThisHotspot(MarkInspected의 반환값)이 true일
+    // 때만 본다. 전원과 이야기를 마친 뒤 같은 사람을 또 눌러도 혼잣말이 다시 나오면
+    // 안 되기 때문이다. "마지막 한 명을 처음 누른 클릭"만 조건을 통과하므로 한 번만 나온다.
+    // (누른 기록 inspectedHotspots는 세이브에 저장되니 - SaveData.inspectedHotspots -
+    //  이어하기로 돌아와도 이미 들은 혼잣말이 되풀이되지 않는다.)
+    private static readonly Dictionary<string, (string[] hotspotKeys, string speaker, string line)> AllTalkedMonologues =
+        new Dictionary<string, (string[], string, string)>(StringComparer.OrdinalIgnoreCase)
+        {
+            // #07 사무실: 과장 / 대리 / 신입 / 차장 네 명과 모두 이야기한 뒤.
+            {
+                "BG_07_InvestigationSite_02",
+                (new[] { "Hotspot_Officer1", "Hotspot_Officer2", "Hotspot_Officer3", "Hotspot_Conductor" },
+                 "차재훈",
+                 "새로 온 신입사원을 제외하고는, 이 곳의 다른 이들은 내가 뭘 해도 차장에게 보고할 사람들이다.")
+            },
+        };
+
+    private void AppendAllTalkedMonologue(string hotspotKey)
+    {
+        if (string.IsNullOrEmpty(activeScreenId) || string.IsNullOrEmpty(hotspotKey)) return;
+        if (!AllTalkedMonologues.TryGetValue(activeScreenId, out var info)) return;
+
+        // 방금 누른 것이 그 "전원" 목록에 든 사람이어야 한다 (책상을 눌렀을 때 나오면 안 된다).
+        bool isOneOfThem = false;
+        foreach (string key in info.hotspotKeys)
+        {
+            if (string.Equals(key, hotspotKey, StringComparison.OrdinalIgnoreCase)) { isOneOfThem = true; break; }
+        }
+        if (!isOneOfThem) return;
+
+        // 아직 이야기하지 않은 사람이 한 명이라도 있으면 그냥 넘어간다.
+        // (MarkInspected가 이미 방금 누른 사람을 기록해둔 뒤이므로, 마지막 한 명을 누른
+        //  클릭에서 이 검사가 처음으로 전부 통과한다)
+        foreach (string key in info.hotspotKeys)
+        {
+            if (!inspectedHotspots.Contains(TextKey(activeScreenId, key))) return;
+        }
+
+        if (pendingFollowUps == null) pendingFollowUps = new Queue<InvestigationFollowUpLine>();
+        pendingFollowUps.Enqueue(new InvestigationFollowUpLine { speaker = info.speaker, text = info.line });
+    }
+
     // ===== 조합 힌트 대사 =====
     // 가방에서 두 물건을 "조합"해야 나오는 단서(예: SD카드 + 카메라 -> 현장 사진)는, 조합을
     // 떠올리지 못하면 추리에 쓰이는 단서를 통째로 놓친다. 그래서 조합 재료를 주웠을 때 짝이 되는
@@ -317,6 +397,19 @@ public partial class InvestigationController
         {
             { "sd_card", ("camera", "차재훈", "카메라에 꽂아 보자.") },
         };
+
+    // 뷰어를 건너뛰는 오브젝트(ItemHotspotsSkipAutoViewer)에는 "뷰어를 닫은 뒤"라는
+    // 시점이 없다. 그래서 같은 힌트를 대사의 맨 끝 줄로 붙여 둔다 - 설명을 읽고
+    // 한 번 더 누르면 주인공이 "카메라에 꽂아 보자."라고 말하는 식이다.
+    // (이걸 빼먹으면 SD카드를 주운 자리에서 조합을 떠올릴 실마리가 통째로 사라진다)
+    private void AppendCombineHintFollowUp(string itemId)
+    {
+        if (string.IsNullOrEmpty(itemId) || !CombineHintLines.TryGetValue(itemId.Trim(), out var hint)) return;
+        if (InventoryManager.Instance == null || !InventoryManager.Instance.HasItem(hint.partner)) return;
+
+        if (pendingFollowUps == null) pendingFollowUps = new Queue<InvestigationFollowUpLine>();
+        pendingFollowUps.Enqueue(new InvestigationFollowUpLine { speaker = hint.speaker, text = hint.line });
+    }
 
     private void ScheduleCombineHint(string itemId)
     {

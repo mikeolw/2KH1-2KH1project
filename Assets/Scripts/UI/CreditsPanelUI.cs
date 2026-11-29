@@ -22,8 +22,9 @@ using static UIKit;   // CreateWindow, CreateHeader, CreateCloseButton, CreateFo
 // 했다. 이러면 빌드 한 덩어리만 넘겨도 조건이 충족된다.
 //
 // ===== 글자 자리를 왜 레이아웃 그룹에 맡기나 =====
-// 환경설정의 글씨 크기(0.7~1.6배)에 따라 글자가 커지고 줄 수가 달라진다. 자리를 코드가
-// 한 번 재서 박아 두면 글씨를 키웠을 때 글이 잘리거나 겹친다(탭에서 실제로 겪은 문제).
+// 환경설정에서 고른 글꼴에 따라 글자 폭과 줄 수가 달라진다. 도트 글꼴은 크기가 16의
+// 배수로 맞춰지기도 한다(FontManager.SnapToPixelGrid). 자리를 코드가 한 번 재서 박아 두면
+// 글꼴이 바뀌었을 때 글이 잘리거나 겹친다(탭에서 실제로 겪은 문제).
 // 그래서 세로 줄 세우기는 VerticalLayoutGroup, 전체 높이는 ContentSizeFitter에 맡긴다.
 // 글자 크기가 바뀌면 TextMeshPro가 스스로 "다시 재 달라"고 알려서 자동으로 맞춰진다.
 //
@@ -149,7 +150,9 @@ public class CreditsPanelUI : MonoBehaviour
         boxImg.color = UITheme.Panel;
         boxImg.raycastTarget = false;
 
-        AddBorder(boxRt, UITheme.Line);
+        // 창의 가장 바깥선: 창·버튼 공통 도트(픽셀아트) 테두리.
+        // 바탕 모서리도 같이 계단으로 깎인다 (UIKit.PixelBox).
+        UIKit.PixelBox(boxImg, UITheme.Line);
 
         // ----- 머리말 / 닫기 -----
         CreateHeader(box.transform, Pad, 44f, "CREDITS", "만든 사람들",

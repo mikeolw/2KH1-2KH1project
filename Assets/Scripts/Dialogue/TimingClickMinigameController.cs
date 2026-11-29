@@ -53,7 +53,7 @@ public class TimingClickMinigameController : MonoBehaviour
     public float arcStartClockDegrees = 30f;
 
     [Header("색상")]
-    // 청회색 테마 (MinigameTheme). 성공 구간은 바늘이 들어오면 밝게 켜지고, 가운데 글자가 "지금!"으로 바뀐다.
+    // 검정 테마 (MinigameTheme). 성공 구간은 바늘이 들어오면 밝게 켜지고, 가운데 글자가 "지금!"으로 바뀐다.
     public Color ringColor = MinigameTheme.Line;
     public Color arcColor = MinigameTheme.Accent;
     public Color arcHitColor = MinigameTheme.TextBright;

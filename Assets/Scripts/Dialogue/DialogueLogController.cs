@@ -26,10 +26,10 @@ using static UIKit;   // CreateText, PlaceTopLeft, AddRect, Stretch ... (UIKit.c
 // 애초에 몇백 줄을 넘기기 어렵다.
 //
 // ===== 왜 UI를 캔버스에 직접 만드나 =====
-// NotePanelUI.cs/PhonePanelUI.cs와 같은 이유 - 씬에 미리 배치해둘 필요 없이 캔버스
+// PhonePanelUI.cs와 같은 이유 - 씬에 미리 배치해둘 필요 없이 캔버스
 // 바로 아래에 코드로 만들면 씬 구조와 무관하게 항상 같은 자리/크기로 뜬다.
 //
-// ===== 화면 구성 (Figma "Screen / Dialogue Log" - 청회색 테마) =====
+// ===== 화면 구성 (Figma "Screen / Dialogue Log" - 검정 테마) =====
 //   [검은 막 + 패널 그림(LogPanel.png, 패널 x160 y100 1120x880)]
 //     DIALOGUE LOG / 대화 기록                                 [X] ESC
 //     ─────────────────────────────────────────────
@@ -74,19 +74,19 @@ public class DialogueLogController : MonoBehaviour
     private const float NameGap = 32f;
 
     // ===== 색 =====
-    private static readonly Color KickerColor = UITheme.Kicker;   // 6F8496
-    private static readonly Color TitleColor = UITheme.Title;    // E4EAEF
-    private static readonly Color SpeakerColor = UITheme.Accent;  // 8FA4B7
-    private static readonly Color SentenceColor = UITheme.Body; // D2DAE1
-    private static readonly Color NarrationColor = UITheme.Narration;// 93A1AE
-    private static readonly Color LatestNameColor = UITheme.Active;// D9E3EB
-    private static readonly Color DividerColor = UITheme.Divider;  // 2A3540
-    private static readonly Color HintColor = UITheme.Hint;     // 7B8A98
-    private static readonly Color DimTextColor = UITheme.Muted;  // 6C7C8B
+    private static readonly Color KickerColor = UITheme.Kicker;   // 818181
+    private static readonly Color TitleColor = UITheme.Title;    // E9E9E9
+    private static readonly Color SpeakerColor = UITheme.Accent;  // A1A1A1
+    private static readonly Color SentenceColor = UITheme.Body; // D9D9D9
+    private static readonly Color NarrationColor = UITheme.Narration;// 9F9F9F
+    private static readonly Color LatestNameColor = UITheme.Active;// E1E1E1
+    private static readonly Color DividerColor = UITheme.Divider;  // 333333
+    private static readonly Color HintColor = UITheme.Hint;     // 888888
+    private static readonly Color DimTextColor = UITheme.Muted;  // 7A7A7A
     private static readonly Color ButtonTextColor = UITheme.ButtonText;
     // 그림이 없을 때만 쓰는 색
     private static readonly Color PanelColor = UITheme.Panel;
-    private static readonly Color LatestBgColor = UITheme.SurfaceHover;  // 18222D
+    private static readonly Color LatestBgColor = UITheme.SurfaceHover;  // 212121
 
     public bool IsOpen => overlay != null && overlay.activeSelf;
 
@@ -180,7 +180,7 @@ public class DialogueLogController : MonoBehaviour
         if (scrollToBottom && scrollRect != null)
         {
             // Content 크기가 이번 프레임에 막 바뀐 상태라 한 프레임 늦게 반영되므로,
-            // 강제로 레이아웃을 갱신한 뒤에 맨 아래로 내린다 (NotePanelUI.Refresh() 참고).
+            // 강제로 레이아웃을 갱신한 뒤에 맨 아래로 내린다.
             Canvas.ForceUpdateCanvases();
             LayoutRebuilder.ForceRebuildLayoutImmediate(listContent);
             scrollRect.verticalNormalizedPosition = 0f;
@@ -289,6 +289,12 @@ public class DialogueLogController : MonoBehaviour
         boxImg.color = panelArt != null ? new Color(0f, 0f, 0f, 0f) : PanelColor;
         boxImg.raycastTarget = false;
 
+        // 창의 가장 바깥선: 창·버튼 공통 도트(픽셀아트) 테두리.
+        // 패널 그림(panelArt)에는 또렷한 바깥선이 없고 가장자리가 부드럽게 흐려진
+        // 그림자뿐이라, 그림이 있든 없든 이 선은 항상 그린다.
+        if (panelArt == null) UIKit.MakePixelBox(boxImg);   // 바탕 모서리도 같이 계단으로 깎는다
+        UIKit.PixelOutline(boxRt, UITheme.Line);
+
         if (panelArt == null)
         {
             AddRect(box.transform, "TopAccent", Pad, 0f, 120f, 3f, SpeakerColor);
@@ -312,7 +318,7 @@ public class DialogueLogController : MonoBehaviour
         bool hasCloseArt = UISpriteUtil.ApplySliced(closeImg, ArtFolder + "Log_CloseBox", 6f);
         if (!hasCloseArt)
         {
-            closeImg.color = new Color(0.204f, 0.255f, 0.302f, 0.6f);
+            closeImg.color = new Color(0.248f, 0.248f, 0.248f, 0.6f);   // 3F3F3F (UITheme.Line)
             var x = CreateText(close.transform, "X", "X", 22, FontStyles.Normal, ButtonTextColor);
             Stretch(x.rectTransform);
             x.alignment = TextAlignmentOptions.Center;
@@ -320,8 +326,9 @@ public class DialogueLogController : MonoBehaviour
         var closeBtn = close.GetComponent<Button>();
         closeBtn.targetGraphic = closeImg;
         var colors = closeBtn.colors;
-        colors.highlightedColor = new Color(0.9f, 0.94f, 1f);
-        colors.pressedColor = new Color(0.72f, 0.76f, 0.82f);
+        // 마우스 올림·누름 틴트도 무채색으로 (예전엔 푸른빛 흰색이었다).
+        colors.highlightedColor = new Color(0.936f, 0.936f, 0.936f);
+        colors.pressedColor = new Color(0.756f, 0.756f, 0.756f);
         closeBtn.colors = colors;
         closeBtn.onClick.AddListener(Close);
 
@@ -400,7 +407,7 @@ public class DialogueLogController : MonoBehaviour
         go.transform.SetParent(parent, false);
         PlaceTopLeft((RectTransform)go.transform, x, y, 4f, height);
         var track = go.GetComponent<Image>();
-        track.color = new Color(0.204f, 0.255f, 0.302f, 0.6f);   // 34414D
+        track.color = new Color(0.248f, 0.248f, 0.248f, 0.6f);   // 3F3F3F
         track.raycastTarget = true;
 
         var area = new GameObject("Sliding Area", typeof(RectTransform));

@@ -26,9 +26,43 @@ using UnityEngine;
 //                  (Document/Photo는 지금 보여주는 틀만 다르고 동작은 같다.
 //                   나중에 서류는 종이 질감, 사진은 앨범 느낌으로 꾸미려고 구분해둔 것.)
 //   ViewerImages : 펼쳐서 보여줄 그림 파일 이름들. 여러 장이면 세로줄(|)로 구분한다.
-//                  예) OBJ_07_Documents_F01L|OBJ_07_Documents_F01R
+//                  예) OBJ_07_Windoc5|OBJ_07_Windoc6
 //                  비워두면 Icon 그림을 크게 보여준다.
 //   AcquireScene : 이 아이템을 얻는 장면 (예: #01). 지금은 참고용 메모이고 코드에서 쓰지 않는다.
+//   AfterViewLine: 이 아이템을 펼쳐 보고 **창을 다 닫은 뒤** 대화창에 한 줄 띄울 혼잣말.
+//                  비워두면 아무 일도 없다(거의 모든 아이템이 빈칸이다).
+//                  예) 회의실 사용 대장 -> "7,8,9월의 회의기록을 자료실에서 확인해보자."
+//                  - 화자 없는 지문으로 뜬다(주인공 혼잣말). 이름을 띄우고 싶으면 코드를
+//                    고쳐야 한다 - DocumentViewerController.FlushAfterViewLine 참고.
+//                  - 글에 쉼표가 들어가면 엑셀처럼 "큰따옴표"로 감싸야 한다.
+//                  - 한 번만 뜬다. 같은 자료를 다시 펼쳐도 또 뜨지는 않는다.
+//                  - 왜 "창을 다 닫은 뒤"인가: 가방에서 자료를 펼쳤다가 닫으면 가방이 아직
+//                    열려 있다. 그 위로 대화창을 띄우면 가방에 가려 보이지도, 넘길 수도 없다.
+//   NotInBag     : TRUE면 **그 자리에서 펼쳐 보기만 하고 가방에는 넣지 않는다.**
+//                  비워두면(=거의 모든 아이템) 지금까지처럼 가방에 들어간다.
+//                  예) 경찰서의 수사 기록 - 두고 와야 하는 서류라 주인공이 챙길 수 없다.
+//                  조사하면 서류 뷰어는 그대로 펼쳐지고, "아이템을 얻었다" 알림만 뜨지 않는다.
+//                  주의: 가방에 안 들어가므로 "이 아이템을 가졌는가"로 진행을 막는 곳
+//                  (InvestigationData.csv의 RequiredItemId / NextScreenRequires / AutoExit)에는
+//                  쓸 수 없다.
+//   HideInBag    : TRUE면 **얻기는 하되 가방에 칸을 만들지 않는다.**
+//                  NotInBag과 헷갈리기 쉬운데, 쓰는 자리가 다르다:
+//                    NotInBag  - 아예 안 얻는다. 그래서 진행 조건으로 쓸 수 없다.
+//                    HideInBag - 얻는다(= HasItem이 참이 된다). 진행 조건으로 쓸 수 있다.
+//                                다만 들고 다니는 물건이 아니라서 가방에 안 보일 뿐이다.
+//                  쓸 자리) "책에서 읽은 사실"처럼 주머니에 넣어 온 물건은 아닌데,
+//                  그걸 다 모아야 다음으로 넘어가는(NextScreenRequires / AutoExit) 단서.
+//                  "아이템을 얻었다" 알림과 가방 NEW 표시도 뜨지 않는다 - 가방을 열어도
+//                  찾을 수 없는 것을 새로 생겼다고 알리면 혼란스럽기 때문이다.
+//
+//                  ※ 지금 ItemData.csv에는 이 칸을 쓰는 줄이 하나도 없다. 쓰던 줄
+//                    (자료실 단서 "메모")을 표에서 지웠기 때문이다. ItemData.csv에 아예
+//                    등록하지 않은 이름도 같은 결과(가방 칸·알림·NEW 표시 없음)가 나므로,
+//                    진행을 막는 데만 쓰는 표시라면 표에 넣지 않는 쪽이 더 간단하다
+//                    (mg_passed_화면ID 같은 내부 플래그가 그 방식이다 -
+//                     ToastNotificationManager.OnItemAdded 주석 참고).
+//                    이 칸은 "가방에는 안 보이지만 이름·설명·그림은 있어야 하는" 자료가
+//                    생길 때를 위해 남겨 둔다.
 //
 // ===== ItemCombinations.csv 컬럼 설명 =====
 //   ItemA, ItemB : 조합할 두 아이템의 ItemId. 순서는 상관없다(A+B == B+A).
@@ -47,6 +81,9 @@ public static class ItemDatabase
         public ItemViewerType viewerType;
         public string[] viewerImages; // 펼쳐 볼 그림들 (없으면 길이 0)
         public string acquireScene;
+        public string afterViewLine;  // 다 보고 창을 닫은 뒤 대화창에 띄울 한 줄 (없으면 빈 문자열)
+        public bool notInBag;         // true면 펼쳐 보기만 하고 가방에는 넣지 않는다
+        public bool hideInBag;        // true면 얻기는 하되 가방에 칸을 만들지 않는다
 
         // 아이콘 Sprite를 실제로 불러온다(캐시는 IllustLoader가 해준다).
         public Sprite GetIcon() => IllustLoader.LoadObject(iconName);
@@ -120,7 +157,13 @@ public static class ItemDatabase
                 iconName = GetField(row, "Icon").Trim(),
                 acquireScene = GetField(row, "AcquireScene").Trim(),
                 viewerType = ParseViewerType(GetField(row, "ViewerType")),
-                viewerImages = SplitList(GetField(row, "ViewerImages"))
+                viewerImages = SplitList(GetField(row, "ViewerImages")),
+                // 칸 자체가 없는 예전 CSV여도 GetField가 빈 문자열을 돌려주므로 그냥 꺼지기만 한다.
+                afterViewLine = GetField(row, "AfterViewLine").Trim(),
+                // 엑셀이 TRUE/True/true를 제멋대로 바꾸므로 소문자로 맞춰 비교한다
+                // (ItemCombinations의 ConsumeA/ConsumeB와 같은 방식).
+                notInBag = GetField(row, "NotInBag").Trim().ToLowerInvariant() == "true",
+                hideInBag = GetField(row, "HideInBag").Trim().ToLowerInvariant() == "true"
             };
 
             // 같은 ItemId가 두 번 적혀 있으면 뒤엣것이 앞엣것을 덮어쓴다.
