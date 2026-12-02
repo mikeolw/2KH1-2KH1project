@@ -4,11 +4,9 @@ using UnityEngine.SceneManagement;
 
 // 타이틀 화면(Title.unity) 전용 컨트롤러.
 //
-// 이 스크립트가 하는 일은 딱 하나, 버튼 3개를 각각 다른 씬으로 보내는 것뿐이다.
-// 세이브 슬롯 UI는 SaveData.unity + SaveDataSceneController, 환경설정 UI는
-// Settings.unity + SettingsPanelController가 따로 담당한다 (원래는 이 셋을 전부
-// Title.unity 안에 패널로 넣었었지만, "각 버튼이 완전히 별도의 페이지로 이동해야 한다"는
-// 요청에 따라 씬 단위로 분리했다).
+// 이 스크립트는 메뉴 버튼 3개를 연결한다. 시작하기/세이브데이터는 다른 씬으로 이동하고
+// (세이브 슬롯 UI는 SaveData.unity + SaveDataSceneController),
+// 환경설정은 게임 중과 같은 설정 창(SettingsPanelUI)을 타이틀 위에 띄운다 (OpenSettings 참고).
 //
 // Title.unity는 SaveManager/SettingsManager를 생성해서 DontDestroyOnLoad로 유지시키는
 // "부트스트랩 씬" 역할도 겸한다. 그래서 게임을 처음 실행하면 반드시 Title 씬을 거쳐야
@@ -57,16 +55,41 @@ public class TitleManager : MonoBehaviour
             SceneManager.LoadScene(saveDataSceneName);
         });
 
-        // "환경설정"은 별도의 설정 화면(Settings.unity)으로 이동한다.
-        // 그 씬은 SettingsPanelController가 통합 설정 화면(SettingsPanelUI)을 띄워준다.
-        settingsButton.onClick.AddListener(() =>
+        // "환경설정"은 타이틀 위에 설정 창을 띄운다 (OpenSettings 참고).
+        settingsButton.onClick.AddListener(OpenSettings);
+    }
+
+    // 지금 떠 있는 타이틀 화면. 열린 창이 없을 때 Esc를 누르면 ModalStack이
+    // 이걸 보고 환경설정 버튼과 똑같이 OpenSettings()를 부른다.
+    public static TitleManager Current { get; private set; }
+
+    private void OnEnable() => Current = this;
+    private void OnDisable() { if (Current == this) Current = null; }
+
+    // 환경설정 창을 타이틀 화면 위에 띄운다 (환경설정 버튼 / Esc).
+    //
+    // ===== 왜 Settings.unity로 넘어가지 않나 =====
+    // 예전에는 별도 씬으로 이동했는데, 그 씬은 원래 UI를 전부 꺼 두어서 설정 창 뒤가
+    // 새까맣게 보였다. 게임 중에는 설정 창 뒤로 게임 화면이 어둡게 비쳐 보이는데 타이틀만
+    // 달라서, 게임 중과 똑같이 이 씬 안에서 창으로 띄운다 (뒤에 타이틀 그림이 어둡게 보인다).
+    // settingsSceneName과 Settings.unity는 지우지 않고 남겨 둔다 (씬 파일을 건드리지 않기 위해).
+    public void OpenSettings()
+    {
+        // 타이틀이 만들어 두지만, 혹시 없으면 만든다 (UIManager.OpenSettingsScene과 같음).
+        if (SettingsManager.Instance == null)
         {
-            if (SettingsManager.Instance != null)
-            {
-                SettingsManager.Instance.ReturnSceneName = SceneManager.GetActiveScene().name;
-            }
-            SceneManager.LoadScene(settingsSceneName);
-        });
+            new GameObject("SettingsManager").AddComponent<SettingsManager>();
+        }
+        if (SettingsPanelUI.Instance == null)
+        {
+            new GameObject("SettingsPanel").AddComponent<SettingsPanelUI>();
+        }
+
+        var ui = SettingsPanelUI.Instance;
+        if (ui == null) return;
+        ui.onClose = null;                    // 닫으면 창만 내린다 (타이틀에 그대로 남는다)
+        ui.SetMainMenuButtonVisible(false);   // 이미 타이틀이라 [메인 화면으로]는 필요 없다
+        ui.Open();
     }
 
     // ===== 메뉴 모양 (검정 테마, 씬은 그대로 두고 코드로 입힌다) =====
