@@ -40,7 +40,7 @@ public static class SaveScreenUI
     // 창(화면 전체를 덮는 막 + 층 + Esc 등록) + 패널을 만들고, 글자/슬롯을 얹을 패널(box)을 돌려준다.
     //   layer    : 세이브포인트 저장 창은 Dialog(무조건 골라야 함), 이어하기 화면은 Panel
     //   onEscape : Esc 동작. 세이브포인트 저장 창은 null(Esc로 안 닫힘)
-    public static GameObject BuildFrame(Transform canvas, string objectName, string kicker, string title,
+    public static GameObject BuildFrame(Transform canvas, string objectName, string title,
                                         UILayer layer, System.Action onEscape,
                                         out RectTransform box, out TMP_Text subtitle)
     {
@@ -85,10 +85,8 @@ public static class SaveScreenUI
             AddRect(box, "FootDivider", Pad, FooterY - 28f, BoxWidth - Pad * 2f, 1f, DividerColor);
         }
 
-        var k = CreateText(box, "Kicker", kicker, 14, FontStyles.Bold, KickerColor);
-        PlaceTopLeft(k.rectTransform, Pad, 40f, 400f, 20f);
-        k.characterSpacing = 36f;
-
+        // 제목 위에 있던 영문 머리말(SAVE / LOAD)은 없앴다. 바로 아래 한글 제목
+        // ("기록 남기기" / "이어하기")과 같은 뜻이라 겹치는 글자였다.
         var t = CreateText(box, "Title", title, 36, FontStyles.Bold, TitleColor);
         PlaceTopLeft(t.rectTransform, Pad, 56f, 600f, 54f);
 

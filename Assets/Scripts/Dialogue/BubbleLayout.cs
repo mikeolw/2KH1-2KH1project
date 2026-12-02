@@ -39,7 +39,13 @@ using UnityEngine;
 //   [자리 줄]  Standing을 적고 Scenario/Line은 비운다
 //     STD_04_Child,,,,204,264,
 //       - Standing : 표정을 뗀 스탠딩 열쇠. 두 사람이면 "A+B"(이름 순서대로)
-//                    아무도 없는 장면(내레이션 등)은 none
+//                    아무도 안 서 있는 장면은 "none:배경이름" (예: none:BG_Past01_Scene7)
+//                    - 사람이 없으면 따라다닐 대상도 없으므로 배경마다 자리를 따로 둔다.
+//                      특히 인물이 배경 그림 안에 그려진 장면(프롤로그)은 말풍선이
+//                      그 얼굴을 피할 방법이 이것뿐이다. 자세한 이유는
+//                      StageController.StandinglessKey 주석 참고.
+//                    - 배경별로 적어 둔 줄이 없으면 그냥 "none" 줄로 떨어진다.
+//                      그래서 예전에 잡아 둔 none 좌표는 그대로 쓰인다.
 //       - X, Y     : 말풍선 가운데 (화면 1440x1080, 가운데가 0,0 / 위로 +)
 //       - 시나리오를 적지 않는다. 중심점은 스탠딩당 하나뿐이어서 장·파일과 무관하다.
 //
@@ -171,9 +177,32 @@ public static class BubbleLayout
         if (string.IsNullOrEmpty(standingKey)) return false;
 
         EnsureLoaded();
-        if (!anchors.TryGetValue(standingKey, out var e)) return false;
-        pos = e.pos;
-        return true;
+        if (anchors.TryGetValue(standingKey, out var e))
+        {
+            pos = e.pos;
+            return true;
+        }
+
+        // ===== 배경별 자리가 없으면 예전 "none" 자리로 떨어진다 =====
+        // 아무도 안 서 있는 장면의 열쇠는 "none:배경이름"이다(StageController.StandinglessKey).
+        // 배경마다 하나씩 잡아 두기 전까지는 지금까지 쓰던 none 좌표를 그대로 쓴다.
+        // 덕분에 이 변경만으로 말풍선이 갑자기 다른 자리로 튀지 않는다.
+        int cut = standingKey.IndexOf(':');
+        if (cut > 0 && anchors.TryGetValue(standingKey.Substring(0, cut), out var fallback))
+        {
+            pos = fallback.pos;
+            return true;
+        }
+        return false;
+    }
+
+    // 이 열쇠로 적어 둔 줄이 진짜로 있는가 (위의 none 되돌림은 치지 않는다).
+    // 배치 도구가 "이 배경은 아직 공용 none 자리를 쓰는 중"임을 알려주는 데 쓴다.
+    public static bool HasExactPosition(string standingKey)
+    {
+        if (string.IsNullOrEmpty(standingKey)) return false;
+        EnsureLoaded();
+        return anchors.ContainsKey(standingKey);
     }
 
     // 이 줄의 모양(말풍선/대화창). 대사가 바뀌어 확인 숫자가 안 맞으면 자동으로 친다.

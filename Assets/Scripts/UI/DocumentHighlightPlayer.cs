@@ -360,9 +360,34 @@ public class DocumentHighlightPlayer : MonoBehaviour
         if (!viewer.IsInsideViewport(center)) { bubble.gameObject.SetActive(false); return; }
 
         float x = center.x - size.x * 0.25f;
-        float y = center.y + size.y * 0.5f + BubbleGap + h;    // 칸 위쪽
-        if (y > viewer.ViewportTop) y = center.y - size.y * 0.5f - BubbleGap;   // 위가 좁으면 아래로
-        bubble.anchoredPosition = viewer.ClampBubble(new Vector2(x, y), new Vector2(w, h));
+
+        // ===== 방금 친 형광펜은 덮지 않는다 =====
+        // 말풍선은 그 형광펜이 무슨 뜻인지 덧붙여 설명하는 역할이라, 정작 설명 대상인
+        // 그 줄을 가려 버리면 읽을 수가 없다. (앞서 쳐둔 형광펜을 가리는 건 괜찮다)
+        //
+        // 예전에는 무조건 칸 위에 놓아 보고, 말풍선 윗변이 자료 칸 위로 삐져나가면
+        // 아래로 내렸다. 이 판정에 말풍선 높이(h)가 통째로 들어가다 보니, 글이 길면
+        // 형광펜이 한참 아래에 있어도 "위에 자리가 없다"가 되어 아래로 내려갔고,
+        // 아래쪽도 좁으면 ClampBubble이 말풍선을 화면 안으로 끌어올리면서 결국 그
+        // 형광펜을 덮어 버렸다.
+        //
+        // 그래서 위/아래 중 실제로 자리가 남는 쪽을 고른 뒤, 고른 쪽의 경계선
+        // (penTop/penBottom)을 넘어오지 못하게 다시 한 번 못 박는다.
+        // 이름표는 말풍선 윗변에 걸쳐 있어 몸통보다 위로 더 튀어나오므로 그만큼 더 센다.
+        float topExtra = SpeechBubble.NameTagHeight * 0.5f;
+        float needH = h + topExtra;
+        float penTop = center.y + size.y * 0.5f + BubbleGap;       // 형광펜 바로 위
+        float penBottom = center.y - size.y * 0.5f - BubbleGap - topExtra;   // 형광펜 바로 아래
+        float roomAbove = viewer.ViewportTop - penTop;
+        float roomBelow = penBottom - viewer.ViewportBottom;
+        bool above = roomAbove >= needH || roomAbove >= roomBelow;   // 들어가는 쪽, 둘 다 좁으면 넓은 쪽
+        float y = above ? penTop + h : penBottom;                    // pivot이 왼쪽 위라 위에 놓을 땐 +h
+
+        Vector2 placed = viewer.ClampBubble(new Vector2(x, y), new Vector2(w, h));
+        // 화면 안으로 끌어오느라 형광펜 쪽으로 밀렸으면 되돌린다. 가리느니 가장자리로
+        // 조금 삐져나가는 편이 낫다 - 위아래 둘 다 좁은, 아주 긴 혼잣말에서만 생긴다.
+        placed.y = above ? Mathf.Max(placed.y, penTop + h) : Mathf.Min(placed.y, penBottom);
+        bubble.anchoredPosition = placed;
     }
 
     private void HideBubble()

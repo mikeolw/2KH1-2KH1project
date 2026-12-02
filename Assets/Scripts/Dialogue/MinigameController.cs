@@ -39,9 +39,8 @@ using TMPro;
 //
 // ===== 미션 카드 모양 (코드로 입힌다 - 씬의 MinigamePanel은 지우지 않고 모양만 바꾼다) =====
 //   ┌───────────────────────────────────────────┐  ← 위쪽 강조선
-//   │                  MISSION                   │
 //   │                   ────                     │
-//   │     자료실 열쇠를 찾아 몰래 조사를 시작하라     │
+//   │        단서를 찾아 진상을 파헤치자            │  ← CSV의 MinigameLabel
 //   │              제한 시간   05:00              │  ← 타임어택일 때만
 //   │               [    시작    ]                │
 //   └───────────────────────────────────────────┘
@@ -63,8 +62,8 @@ public class MinigameController : MonoBehaviour
     public bool IsActive => panel != null && panel.activeSelf;
 
     private const float CardWidth = 760f;
-    private const float CardHeight = 330f;
-    private const float CardHeightNoTimer = 290f;
+    private const float CardHeight = 308f;
+    private const float CardHeightNoTimer = 268f;
 
     private bool resolved;
     private Action onSuccess;
@@ -100,24 +99,24 @@ public class MinigameController : MonoBehaviour
         cardGroup = panel.GetComponent<CanvasGroup>();
         if (cardGroup == null) cardGroup = panel.AddComponent<CanvasGroup>();
 
-        var header = MinigameTheme.AddText(rt, "Header", 16, MinigameTheme.Accent);
-        PlaceFromTop(header.rectTransform, 30f, 24f);
-        header.fontStyle = FontStyles.Bold;
-        header.characterSpacing = 24f;
-        header.text = "MISSION";
-
+        // 예전에는 맨 위에 "MISSION"이라는 영문 머리글이 있었다(16pt, 자간 24).
+        // 다른 창들의 영문 머리말을 모두 정리하면서 이것도 뺐다. 머리글이 빠진 만큼
+        // 아래 내용을 22만큼 끌어올리고 카드 높이도 그만큼 줄여, 위쪽이 허전해지지
+        // 않게 했다(CardHeight / CardHeightNoTimer 참고).
+        // 짧은 가로선은 남겨 둔다 - 글자가 아니라 카드 윗단을 잡아 주는 장식이고,
+        // 이것까지 빼면 카드가 그냥 검은 네모가 된다.
         var rule = MinigameTheme.AddImage(rt, "HeaderRule", MinigameTheme.Accent);
         var rrt = rule.rectTransform;
         rrt.anchorMin = rrt.anchorMax = rrt.pivot = new Vector2(0.5f, 1f);
         rrt.sizeDelta = new Vector2(40f, 2f);
-        rrt.anchoredPosition = new Vector2(0f, -64f);
+        rrt.anchoredPosition = new Vector2(0f, -42f);
 
         if (labelText != null)
         {
             labelText.transform.SetParent(rt, false);
             var lle = labelText.GetComponent<LayoutElement>();
             if (lle != null) lle.ignoreLayout = true;
-            PlaceFromTop(labelText.rectTransform, 86f, 110f, 48f);
+            PlaceFromTop(labelText.rectTransform, 64f, 110f, 48f);
             labelText.enableAutoSizing = true;      // 긴 목표 문장은 줄을 바꾸고 글자를 줄여 카드 안에 넣는다
             labelText.fontSizeMin = 22;
             labelText.fontSizeMax = 30;
@@ -132,7 +131,7 @@ public class MinigameController : MonoBehaviour
         }
 
         timeLimitText = MinigameTheme.AddText(rt, "TimeLimit", 20, MinigameTheme.TextDim);
-        PlaceFromTop(timeLimitText.rectTransform, 202f, 30f);
+        PlaceFromTop(timeLimitText.rectTransform, 180f, 30f);
         timeLimitText.richText = true;
 
         var button = MinigameTheme.MakeButton(rt, "Btn_Start", "시작", new Vector2(220f, 56f), Vector2.zero, Success);

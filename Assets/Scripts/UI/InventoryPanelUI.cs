@@ -23,13 +23,13 @@ using static UIKit;   // CreateText, PlaceTopLeft, AddRect, Stretch ... (UIKit.c
 //     (예: SD카드를 고르고 조합하기 -> 카메라를 누르면 사진을 확인할 수 있다)
 //     합칠 수 없는 조합이면 "이 둘은 같이 쓸 수 없다"고 알려준다.
 //   - 카메라의 사진은 SD카드를 꽂은 뒤 "자세히 보기"로 펼쳐 본다.
-//     (예전에 있던 "작동하기" 버튼은 없앴다 - 아래 "도구로 분류되는 아이템" 참고)
+//     (예전에 있던 "작동하기" 버튼은 없앴다 - 아래 TryCombineWith 위쪽 설명 참고)
 //
 // ===== 화면 구성 (Figma "Screen / Inventory" - 검정 테마) =====
 //   [검은 막 + 패널 그림(InventoryPanel.png, 패널 x160 y130 1120x820)]
-//     INVENTORY / 가방  N개                                   [X]
+//     INVENTORY / 가방                                        [X]
 //     ┌ 아이템 칸 4열 (132x132) ┐ │ [고른 아이템 그림]
-//     │  고른 칸 = 모서리 표시    │ │ 분류
+//     │  고른 칸 = 모서리 표시    │ │
 //     │  조합 재료 = 점선 + 재료1 │ │ 아이템 이름 / 설명
 //     └─────────────────────┘ │
 //     [안내 문구 줄]              │ [자세히 보기] [조합하기] (보이는 것만 아래부터 쌓기)
@@ -82,8 +82,6 @@ public class InventoryPanelUI : MonoBehaviour
     }
     private readonly Dictionary<string, SlotView> slotViews = new Dictionary<string, SlotView>();
     private bool codeBuiltUI;
-    private TMP_Text countText;
-    private TMP_Text categoryText;
     private Image messageBar;
     private RectTransform itemListViewport;
 
@@ -211,7 +209,6 @@ public class InventoryPanelUI : MonoBehaviour
             // 빈 칸으로 4열 격자를 채운다 (최소 4x3, 아이템이 많으면 마지막 줄까지).
             int total = Mathf.Max(MinSlots, Mathf.CeilToInt(count / (float)GridColumns) * GridColumns);
             for (int i = count; i < total; i++) CreateEmptySlot();
-            if (countText != null) countText.text = count + "개";
         }
 
         // 아무것도 없을 때 안내
@@ -220,7 +217,6 @@ public class InventoryPanelUI : MonoBehaviour
             if (selectedNameText != null) selectedNameText.text = "";
             if (selectedDescriptionText != null) selectedDescriptionText.text = "아직 가진 것이 없다.";
             if (selectedIconImage != null) selectedIconImage.enabled = false;
-            if (categoryText != null) categoryText.text = "";
             SetButtonVisible(viewDetailButton, false);
             SetButtonVisible(combineButton, false);
             return;
@@ -477,22 +473,7 @@ public class InventoryPanelUI : MonoBehaviour
         // (조합 가능 여부는 눌러봐야 알 수 있고, 미리 알려주면 정답을 알려주는 셈이 된다).
         SetButtonVisible(combineButton, true);
 
-        UpdateCategoryText();
         UpdateSlotVisuals();
-    }
-
-    // 이름 위의 작은 분류 표기: 도구(작동 가능) / 자료(펼쳐 볼 수 있음) / 증거물 (+ 조합 재료).
-    private void UpdateCategoryText()
-    {
-        if (categoryText == null) return;
-        if (string.IsNullOrEmpty(selectedItemId)) { categoryText.text = ""; return; }
-
-        var info = ItemDatabase.Get(selectedItemId);
-        string kind = IsTool(selectedItemId) ? "도구"
-            : info != null && info.viewerType != ItemDatabase.ItemViewerType.None ? "자료"
-            : "증거물";
-        bool isSource = combineMode && selectedItemId == combineSourceItemId;
-        categoryText.text = isSource ? kind + "  ·  조합 재료" : kind;
     }
 
     private void ClearSelection()
@@ -501,7 +482,6 @@ public class InventoryPanelUI : MonoBehaviour
         if (selectedNameText != null) selectedNameText.text = "";
         if (selectedDescriptionText != null) selectedDescriptionText.text = "";
         if (selectedIconImage != null) selectedIconImage.enabled = false;
-        if (categoryText != null) categoryText.text = "";
         SetButtonVisible(viewDetailButton, false);
         SetButtonVisible(combineButton, false);
         UpdateSlotVisuals();
@@ -516,9 +496,6 @@ public class InventoryPanelUI : MonoBehaviour
         DocumentViewerController.Instance.ShowItem(selectedItemId);
     }
 
-    // ---------------------------------------------------------------------------------
-    // 도구로 분류되는 아이템 (카메라)
-    // ---------------------------------------------------------------------------------
     // ===== [작동하기] 버튼은 없앴다 =====
     // 예전에는 카메라를 고르면 [작동하기]가 떠서, 누르면 가방이 닫히고 사진 앨범 화면
     // (UIManager.photoPanel)이 열렸다. 지금은 SD카드를 꽂은 카메라를 [자세히 보기]로
@@ -526,18 +503,8 @@ public class InventoryPanelUI : MonoBehaviour
     // ViewerType=Photo), 같은 것을 두 길로 보여줄 이유가 없어 버튼을 뺐다.
     // UIManager.OpenCamera()는 남아 있지만 이제 부르는 곳이 없다.
     //
-    // 아래 목록은 이름 위의 분류 표기(UpdateCategoryText)에만 쓴다 - 카메라는 자료나
-    // 증거물이 아니라 "도구"로 적는다. 작동시키는 기능이 아니라 분류용이다.
-    private static readonly HashSet<string> ToolItemIds = new HashSet<string>
-    {
-        "camera",               // 카메라
-        "camera_with_photos",   // SD카드를 꽂은 카메라 (조합 결과)
-    };
-
-    private static bool IsTool(string itemId)
-    {
-        return !string.IsNullOrEmpty(itemId) && ToolItemIds.Contains(itemId);
-    }
+    // 카메라를 "도구"로 따로 적던 목록(ToolItemIds/IsTool)도 함께 지웠다. 이름 위의 분류
+    // 표기를 없애면서 그 목록을 쓰는 곳이 아예 없어졌기 때문이다.
 
     // "조합하기" 버튼. 지금 고른 아이템을 첫 번째 재료로 잡고 조합 모드로 들어간다.
     //
@@ -575,7 +542,6 @@ public class InventoryPanelUI : MonoBehaviour
         combineSourceItemId = on ? sourceItemId : null;
 
         UpdateSlotVisuals();
-        UpdateCategoryText();
 
         if (combineButton == null) return;
 
@@ -802,19 +768,15 @@ public class InventoryPanelUI : MonoBehaviour
         }
 
         // ----- 머리말 -----
-        var kicker = CreateText("Kicker", Pad, 40f, 300f, 20f, 14, TextAlignmentOptions.TopLeft);
-        kicker.text = "INVENTORY";
-        kicker.fontStyle = FontStyles.Bold;
-        kicker.characterSpacing = 36f;
-        kicker.color = KickerColor;
+        // "가방" 위에 있던 영문 머리말("INVENTORY")은 없앴다. 바로 아래 한글 제목과 같은
+        // 뜻이라 겹치는 글자였다.
 
         var title = CreateText("Title", Pad, 58f, 120f, 54f, 36, TextAlignmentOptions.TopLeft);
         title.text = "가방";
         title.fontStyle = FontStyles.Bold;
         title.color = TitleColor;
 
-        countText = CreateText("Count", Pad + 84f, 76f, 120f, 24f, 16, TextAlignmentOptions.TopLeft);
-        countText.color = DimColor;
+        // "가방" 옆에 있던 개수 표시("3개")는 없앴다. 칸을 보면 바로 세어지는 수라 겹치는 표시였다.
 
         // 닫기 버튼 (오른쪽 위). 씬의 InventoryPanel을 끄면 OnDisable에서 이 화면도 함께 닫힌다.
         var close = CreateButton("Btn_CloseInventory", "", ArtFolder + "CloseBox", new Color(0f, 0f, 0f, 0f),
@@ -895,11 +857,9 @@ public class InventoryPanelUI : MonoBehaviour
 
         selectedIconImage = CreateImage("SelectedIcon", DetailX + 20f, GridTop + 16f, DetailWidth - 40f, 198f);
 
-        categoryText = CreateText("Category", DetailX, 412f, DetailWidth, 20f, 14, TextAlignmentOptions.TopLeft);
-        categoryText.fontStyle = FontStyles.Bold;
-        categoryText.characterSpacing = 20f;
-        categoryText.color = KickerColor;
-
+        // 이름 위에 있던 분류 표기("증거물 / 도구 / 자료", 조합 중이면 "· 조합 재료")는 없앴다.
+        // 조합 중인지는 버튼 글씨가 [조합 취소]로 바뀌고, 고른 칸이 강조되고, 아래 안내문이
+        // "…함께 쓸 물건을 고르세요"로 바뀌는 것으로 이미 알 수 있어서 겹치는 표시였다.
         selectedNameText = CreateText("SelectedName", DetailX, 434f, DetailWidth, 44f, 30, TextAlignmentOptions.TopLeft);
         selectedNameText.fontStyle = FontStyles.Bold;
         selectedNameText.color = TitleColor;

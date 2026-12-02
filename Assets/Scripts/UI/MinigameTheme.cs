@@ -226,6 +226,106 @@ public static class MinigameTheme
     }
 
     // ---------------------------------------------------------------------------------
+    // 코드로 그리는 도트 그림 (화살표 / 마우스 커서)
+    // ---------------------------------------------------------------------------------
+    // 위의 원 그림(BuildRadial)은 가장자리를 부드럽게 깎지만, 이쪽은 점을 하나씩 찍어
+    // 만드는 진짜 도트 그림이다. 그래서 filterMode를 Point로 둔다 - Bilinear로 두면
+    // 키울 때 유니티가 점 사이를 섞어버려서 도트가 뭉개진다.
+    //
+    // 모양은 아래처럼 글자 그림으로 적어 둔다. '#'이 찍는 점, 그 외는 빈 칸이다.
+    // 위에서 아래로 읽는 순서로 적고(사람이 보기 편하게), 텍스처는 아래에서 위로
+    // 쌓이므로 만들 때 뒤집는다.
+
+    // 위를 가리키는 화살표. 나머지 세 방향은 이 그림을 90도씩 돌려 쓴다.
+    private static readonly string[] ArrowUpRows =
+    {
+        "................",
+        ".......##.......",
+        "......####......",
+        ".....######.....",
+        "....########....",
+        "...##########...",
+        "..############..",
+        ".##############.",
+        ".....######.....",
+        ".....######.....",
+        ".....######.....",
+        ".....######.....",
+        ".....######.....",
+        ".....######.....",
+        "................",
+        "................",
+    };
+
+    // 마우스 커서(화살표 포인터). 왼쪽 위 끝이 "가리키는 점"이다.
+    private static readonly string[] CursorRows =
+    {
+        "#...............",
+        "##..............",
+        "###.............",
+        "####............",
+        "#####...........",
+        "######..........",
+        "#######.........",
+        "########........",
+        "#########.......",
+        "##########......",
+        "######..........",
+        "##.###..........",
+        "#...###.........",
+        "....###.........",
+        ".....###........",
+        "......##........",
+    };
+
+    private static Sprite arrowCache;
+    private static Sprite cursorCache;
+
+    public static Sprite ArrowSprite()
+    {
+        if (arrowCache == null) arrowCache = BuildDotSprite(ArrowUpRows, new Vector2(0.5f, 0.5f));
+        return arrowCache;
+    }
+
+    // 커서는 "가리키는 점"이 왼쪽 위 끝이므로 피벗을 거기에 둔다. 그래야 이 그림을
+    // 트랙 위 어느 지점에 놓았을 때, 그 지점을 가리키는 것으로 보인다.
+    public static Sprite CursorSprite()
+    {
+        if (cursorCache == null)
+        {
+            int h = CursorRows.Length;
+            int w = CursorRows[0].Length;
+            cursorCache = BuildDotSprite(CursorRows, new Vector2(0.5f / w, 1f - 0.5f / h));
+        }
+        return cursorCache;
+    }
+
+    private static Sprite BuildDotSprite(string[] rows, Vector2 pivot)
+    {
+        int h = rows.Length;
+        int w = rows[0].Length;
+
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Point;      // 도트가 네모로 남게 (위 설명 참고)
+
+        var pixels = new Color32[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            // rows[0]이 맨 윗줄이고 텍스처의 y=0은 맨 아랫줄이라 뒤집어 읽는다.
+            string row = rows[h - 1 - y];
+            for (int x = 0; x < w; x++)
+            {
+                bool on = x < row.Length && row[x] == '#';
+                pixels[y * w + x] = new Color32(255, 255, 255, on ? (byte)255 : (byte)0);
+            }
+        }
+        tex.SetPixels32(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, w, h), pivot);
+    }
+
+    // ---------------------------------------------------------------------------------
     // 피격 연출: 화면 흔들기 + 가장자리 붉은 번쩍임
     // ---------------------------------------------------------------------------------
     // 캔버스 바로 밑의 모든 화면(배경, 대화창, 조사 화면 …)을 같이 흔든다.

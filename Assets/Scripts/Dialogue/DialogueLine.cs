@@ -184,9 +184,12 @@ public class DialogueLine
     public string minigameAnswer;
     public string minigameHint;
 
-    // ===== 미니게임 4: 리듬(OSU 방식) 전용 칸 - CSV의 MinigameNotes =====
-    // 노드를 몇 개 띄울지. 0(또는 빈 칸)이면 이 미니게임을 쓰지 않는다는 뜻이고,
-    // 1 이상이면 DialogueSystem이 RhythmMinigameController를 띄운다.
+    // ===== 미니게임 4: 화살표 순서 입력 전용 칸 - CSV의 MinigameNotes =====
+    // **한 줄에** 화살표를 몇 개 띄울지. 0(또는 빈 칸)이면 이 미니게임을 쓰지 않는다는
+    // 뜻이고, 1 이상이면 DialogueSystem이 RhythmMinigameController를 띄운다.
+    // 이 미니게임은 이런 줄을 세 번 통과해야 하고 줄마다 제한 시간이 있는데, 줄 수와
+    // 제한 시간은 CSV가 아니라 RhythmMinigameController의 인스펙터 값으로 조절한다
+    // (새 CSV 컬럼을 추가하지 않기 위해 - 팀 규칙, CSV_가이드.md 참고).
     // 실패하면 이 행의 TargetEnding(minigameFailEnding)으로 간다.
     public int minigameNoteCount;
 

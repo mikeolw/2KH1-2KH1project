@@ -60,10 +60,10 @@ public class DocumentViewerController : MonoBehaviour
 
     [Tooltip("자료 그림을 담는 틀. 확대했을 때 이 틀 밖으로 삐져나온 부분이 잘린다.")]
     public RectTransform pageViewport;
-    [Tooltip("오른쪽 위 돋보기 칸. 누르면 원래 크기로 되돌린다.")]
-    public Button zoomButton;
-    [Tooltip("지금 확대 배율('100%')을 보여주는 텍스트")]
-    public TMP_Text zoomLabel;
+    // 예전에는 오른쪽 위에 [🔍 100%] 칸이 있어서 지금 배율을 보여주고, 누르면 원래
+    // 크기로 되돌릴 수 있었다. 자료를 읽는 화면에 군더더기가 많아 보여 통째로 뺐다.
+    // 확대/축소는 Ctrl+휠로 그대로 되고, 자료를 닫거나 장을 넘기면 알아서 100%로
+    // 돌아간다(ResetZoom 참고).
 
     [Header("자동 생성 시 사용할 캔버스 (비워두면 씬에서 찾는다)")]
     public Canvas targetCanvas;
@@ -73,7 +73,6 @@ public class DocumentViewerController : MonoBehaviour
     private int pageIndex;
 
     // 자동 생성한 화면에만 있는 것들 (머리말, 쪽수 막대, 넘김 화살표 모양)
-    private TMP_Text kickerLabel;
     private TMP_Text pageTotalLabel;
     private RectTransform pageSegmentRoot;
     private readonly List<Image> pageSegments = new List<Image>();
@@ -206,8 +205,7 @@ public class DocumentViewerController : MonoBehaviour
         }
 
         bool isPhoto = info.viewerType == ItemDatabase.ItemViewerType.Photo;
-        string kicker = isPhoto ? "EVIDENCE  ·  PHOTO" : "EVIDENCE  ·  DOCUMENT";
-        Show(info.displayName, info.description, sprites, kicker, isPhoto);
+        Show(info.displayName, info.description, sprites, isPhoto);
 
         // ItemData.csv의 AfterViewLine 칸이 적혀 있으면, 이 자료를 다 보고 창을 전부 닫은 뒤에
         // 대화창에 한 줄 띄운다 (Show()가 예약을 비우므로 그 다음에 적어 둔다).
@@ -217,8 +215,7 @@ public class DocumentViewerController : MonoBehaviour
 
     // 그림 목록을 직접 넘겨서 뷰어를 연다. (아이템이 아닌 자료를 보여줄 때도 쓸 수 있게 열어둠)
     // photo = true 면 글을 읽는 자료가 아니라 한눈에 보는 사진이라는 뜻이다(ApplyPageSize 참고).
-    public void Show(string title, string description, List<Sprite> sprites,
-                     string kicker = "EVIDENCE  ·  DOCUMENT", bool photo = false)
+    public void Show(string title, string description, List<Sprite> sprites, bool photo = false)
     {
         if (panel == null) return;
 
@@ -234,7 +231,6 @@ public class DocumentViewerController : MonoBehaviour
 
         if (titleLabel != null) titleLabel.text = title;
         if (descriptionLabel != null) descriptionLabel.text = description;
-        if (kickerLabel != null) kickerLabel.text = kicker;
 
         DialogueSystem.Instance?.SetCoveredByViewer(true);   // 뒤의 조사 안내 대사가 비쳐 보이지 않게
         panel.SetActive(true);
@@ -402,7 +398,9 @@ public class DocumentViewerController : MonoBehaviour
         zoomMin = Mathf.Clamp(Mathf.Min(1f, availH / Mathf.Max(1f, size.y)), ZoomFloor, 1f);
     }
 
-    // 돋보기 칸: 폭 맞춤(100%)으로 되돌리고 맨 위로 올린다.
+    // 폭 맞춤(100%)으로 되돌리고 맨 위로 올린다.
+    // 자료를 닫을 때와 장을 넘길 때 자동으로 불린다(배율 표시 칸을 없앤 뒤로는
+    // 손으로 되돌릴 방법이 Ctrl+휠뿐이라, 이 자동 복귀가 더 중요해졌다).
     public void ResetZoom()
     {
         zoomScale = 1f;
@@ -411,7 +409,6 @@ public class DocumentViewerController : MonoBehaviour
             pageImage.rectTransform.localScale = Vector3.one;
             ScrollToTop();
         }
-        UpdateZoomLabel();
     }
 
     // ===== 맨 위로 =====
@@ -438,7 +435,6 @@ public class DocumentViewerController : MonoBehaviour
         zoomScale = Mathf.Clamp(zoomScale + delta, zoomMin, ZoomMax);
         pageImage.rectTransform.localScale = Vector3.one * zoomScale;
         ClampPan();
-        UpdateZoomLabel();
     }
 
     // 휠/방향키로 위아래로 굴린다. 양수 = 아래쪽 내용으로 내려간다.
@@ -564,14 +560,6 @@ public class DocumentViewerController : MonoBehaviour
         float x = Mathf.Clamp(pos.x, -halfW + edge, halfW - edge - size.x);
         float y = Mathf.Clamp(pos.y, -halfH + edge + size.y, halfH - edge);
         return new Vector2(x, y);
-    }
-
-    private void UpdateZoomLabel()
-    {
-        if (zoomLabel == null) return;
-        zoomLabel.text = $"{Mathf.RoundToInt(zoomScale * 100)}%";
-        // 확대 중이면 배율 글자를 강조색으로 - "지금 커져 있다"는 걸 한눈에 알게
-        zoomLabel.color = IsZoomed ? UITheme.Accent : UITheme.Body;
     }
 
     // ---------------------------------------------------------------------------------
@@ -726,29 +714,16 @@ public class DocumentViewerController : MonoBehaviour
         box.sizeDelta = new Vector2(ScreenW, ScreenH);
         screenBox = box;
 
-        // ----- 머리말 (▬ / EVIDENCE · DOCUMENT / 제목) -----
-        CreateHeader(box, Margin, 36f, "EVIDENCE  ·  DOCUMENT", "", out kickerLabel, out titleLabel);
+        // ----- 머리말 (▬ / 제목) -----
+        CreateHeader(box, Margin, 36f, "", out titleLabel);
 
-        // 돋보기 칸 [🔍 100% | 원래대로] - 누르면 원래 크기로
-        var zoomBox = CreateOutlinedButton(box, "ZoomButton", 1080f, 60f, 176f, 48f, ResetZoom, out var zoomBorder);
-        zoomButton = zoomBox;
-        var mag = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-        mag.transform.SetParent(zoomBox.transform, false);
-        PlaceTopLeft((RectTransform)mag.transform, 14f, 12f, 24f, 24f);
-        var magImg = mag.GetComponent<Image>();
-        magImg.sprite = CreateMagnifierSprite();
-        magImg.color = UITheme.ButtonText;
-        magImg.raycastTarget = false;
-        zoomLabel = CreateLabel(zoomBox.transform, "ZoomLabel", "100%", 16, FontStyles.Bold, UITheme.Body);
-        zoomLabel.alignment = TextAlignmentOptions.MidlineLeft;
-        PlaceTopLeft(zoomLabel.rectTransform, 46f, 0f, 54f, 48f);
-        AddRect(zoomBox.transform, "Sep", 100f, 14f, 1f, 20f, UITheme.Line);
-        var reset = CreateLabel(zoomBox.transform, "ResetLabel", "원래대로", 14, FontStyles.Normal, UITheme.Hint);
-        reset.alignment = TextAlignmentOptions.MidlineLeft;
-        PlaceTopLeft(reset.rectTransform, 112f, 0f, 60f, 48f);
-        AddHoverLine(zoomBox.gameObject, zoomBorder, new Graphic[] { reset }, UITheme.Hint, UITheme.ButtonText);
+        // 예전에는 닫기 X 왼쪽에 돋보기 칸 [🔍 100%]이 있었다(x=1146, 폭 110). 지금
+        // 배율을 보여주고 누르면 원래 크기로 되돌리는 칸이었는데, 자료를 읽는 화면에
+        // 군더더기가 많아 보여 통째로 뺐다. 확대/축소는 Ctrl+휠로 그대로 되고, 자료를
+        // 닫거나 장을 넘기면 알아서 100%로 돌아간다. 닫기 X의 자리(1272)는 건드리지
+        // 않았으므로 나머지 배치는 그대로다.
 
-        // 닫기 X + ESC
+        // 닫기 X
         CreateCloseButton(box, 1272f, 60f, Hide);
 
         AddRect(box, "HeadDivider", Margin, 136f, ContentW, 1f, UITheme.Divider);
@@ -833,13 +808,12 @@ public class DocumentViewerController : MonoBehaviour
         pageSegmentRoot = (RectTransform)segGo.transform;
         PlaceTopLeft(pageSegmentRoot, Margin, 948f, ContentW, 3f);
 
-        CreateFootHint(box, Margin, 1020f, ContentW,
-            "스페이스 / 자료 누르기 = 다음 줄   ·   ← → 넘기기   ·   휠 / ↑ ↓ 위아래   ·   Ctrl+휠 확대·축소   ·   Esc 닫기");
+        // 맨 아래에 조작 안내 한 줄("스페이스 = 다음 줄 · ←→ 넘기기 · 휠 위아래 · Ctrl+휠
+        // 확대·축소 · Esc 닫기")을 깔아 두었었는데, 자료를 읽는 화면에 회색 글자가 길게
+        // 깔려 어수선해서 뺐다. 조작은 그대로 다 된다.
 
         // 형광펜 + 독백. 자료를 펼칠 때 RefreshPage가 이 친구에게 장을 넘겨준다.
         if (highlights == null) highlights = DocumentHighlightPlayer.Attach(this, box);
-
-        UpdateZoomLabel();
 
         // 코드로 만든 글자는 기본 글꼴에 한글 글자 모양이 없어 깨져 보인다.
         // 화면에서 한글이 잘 나오는 글꼴을 찾아 물려준다 (UIFontHelper.cs 참고).
@@ -874,59 +848,6 @@ public class DocumentViewerController : MonoBehaviour
         view = go.AddComponent<ArrowView>();
         view.Init(btn, border, new Graphic[] { a, b });
         return btn;
-    }
-
-    // ===== 돋보기 아이콘을 코드로 그린다 =====
-    // 아이콘 PNG를 따로 두면 그림 폴더(드라이브 공유)에 의존하게 되고, 파일이 없는 팀원
-    // 화면에서는 버튼이 통째로 안 보인다. 동그라미와 손잡이뿐인 단순한 모양이라 코드로 그린다.
-    private static Sprite magnifierSprite;
-    private static Sprite CreateMagnifierSprite()
-    {
-        if (magnifierSprite != null) return magnifierSprite;
-
-        const int S = 64;
-        var tex = new Texture2D(S, S, TextureFormat.RGBA32, false);
-        var clear = new Color(0f, 0f, 0f, 0f);
-        var pixels = new Color[S * S];
-        for (int i = 0; i < pixels.Length; i++) pixels[i] = clear;
-
-        // 렌즈: 가운데 살짝 위쪽의 동그란 테두리
-        Vector2 center = new Vector2(S * 0.42f, S * 0.58f);
-        float radius = S * 0.26f;
-        float thickness = S * 0.075f;
-        for (int y = 0; y < S; y++)
-        {
-            for (int x = 0; x < S; x++)
-            {
-                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), center);
-                if (Mathf.Abs(d - radius) <= thickness * 0.5f) pixels[y * S + x] = Color.white;
-            }
-        }
-
-        // 손잡이: 렌즈 오른쪽 아래로 뻗는 굵은 선
-        Vector2 from = center + new Vector2(radius * 0.72f, -radius * 0.72f);
-        Vector2 to = new Vector2(S * 0.86f, S * 0.14f);
-        for (float t = 0f; t <= 1f; t += 0.002f)
-        {
-            Vector2 p = Vector2.Lerp(from, to, t);
-            for (int dy = -2; dy <= 2; dy++)
-            {
-                for (int dx = -2; dx <= 2; dx++)
-                {
-                    int x = Mathf.RoundToInt(p.x) + dx;
-                    int y = Mathf.RoundToInt(p.y) + dy;
-                    if (x < 0 || y < 0 || x >= S || y >= S) continue;
-                    if (dx * dx + dy * dy > 6) continue;
-                    pixels[y * S + x] = Color.white;
-                }
-            }
-        }
-
-        tex.SetPixels(pixels);
-        tex.Apply();
-        tex.filterMode = FilterMode.Bilinear;
-        magnifierSprite = Sprite.Create(tex, new Rect(0, 0, S, S), new Vector2(0.5f, 0.5f));
-        return magnifierSprite;
     }
 
     // ===== 넘김 화살표 모양 (켜짐 / 꺼짐 / 마우스 올림) =====

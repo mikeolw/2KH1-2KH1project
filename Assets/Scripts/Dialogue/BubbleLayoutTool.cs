@@ -107,7 +107,12 @@ public class BubbleLayoutTool : MonoBehaviour
             bool fixedPos = BubbleLayout.TryGetPosition(anchorKey, out _);
             string now = bubble.IsShowing ? "말풍선" : "대화창";
             string shape = mode == BubbleLayout.Mode.Auto ? "자동" : "직접 정함";
-            string where = fixedPos ? "직접 정한 자리" : "자동 자리";
+            // "none:배경이름" 열쇠는 그 배경 줄이 없으면 공용 none 줄로 떨어진다
+            // (BubbleLayout.TryGetPosition). 그 경우까지 "직접 정함"으로 보이면 어느
+            // 배경을 아직 안 잡았는지 알 수 없으므로 따로 적는다.
+            string where = !fixedPos ? "자동 자리"
+                         : BubbleLayout.HasExactPosition(anchorKey) ? "직접 정한 자리"
+                         : "공용 none 자리 (이 배경은 아직)";
             state = $"{scenario}  {index}번째 줄   ·   모양: {now}({shape})   ·   스탠딩: {anchorKey} ({where})";
         }
         string text = "말풍선 배치 모드   " + state

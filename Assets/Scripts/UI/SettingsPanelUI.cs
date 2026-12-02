@@ -90,7 +90,6 @@ public class SettingsPanelUI : MonoBehaviour
     private readonly Dictionary<Category, Image> tabUnderlines = new Dictionary<Category, Image>();
     private readonly Dictionary<string, Sprite> spriteCache = new Dictionary<string, Sprite>();
 
-    private TMP_Text fontPreviewText;
     private Button mainMenuButton;
     private GameObject confirmDialog;   // "정말 나가시겠습니까?" 확인 창 (화면 가운데)
 
@@ -231,11 +230,7 @@ public class SettingsPanelUI : MonoBehaviour
         AddRect(box.transform, "FooterDivider", Pad, BoxHeight - ContentBottom, BoxWidth - Pad * 2f, 1f, RowLineColor);
 
         // ----- 머리말 -----
-        var kicker = CreateLabel(box.transform, "Kicker", "SETTINGS", 14, TextAlignmentOptions.TopLeft);
-        PlaceTopLeft(kicker.rectTransform, Pad, 44f, 300f, 20f);
-        kicker.fontStyle = FontStyles.Bold;
-        kicker.characterSpacing = 36f;
-        kicker.color = KickerColor;
+        // "환경설정" 위에 있던 영문 머리말("SETTINGS")은 없앴다 (다른 창들과 같이 정리).
 
         var title = CreateLabel(box.transform, "Title", "환경설정", 36, TextAlignmentOptions.TopLeft);
         PlaceTopLeft(title.rectTransform, Pad, 62f, 500f, 54f);
@@ -463,7 +458,7 @@ public class SettingsPanelUI : MonoBehaviour
             () => Settings.sfxVolume,
             v => SettingsManager.Instance.SetSfxVolume(v), percent: true);
 
-        CreateNoteRow(page, y, "전체 소리는 배경음악과 효과음 모두에 함께 적용됩니다.");
+        // (삭제됨) "전체 소리는 배경음악과 효과음 모두에 함께 적용됩니다." 안내 줄.
     }
 
     private void BuildDisplayPage()
@@ -475,9 +470,8 @@ public class SettingsPanelUI : MonoBehaviour
             () => Settings.windowed,
             v => SettingsManager.Instance.SetWindowed(v));
 
-        CreateNoteRow(page, y,
-            "전체화면에서는 그림이 찌그러지지 않도록 좌우에 검은 여백이 생깁니다.\n"
-            + "창 크기 변화는 빌드한 게임에서만 확인할 수 있습니다.");
+        // (삭제됨) "전체화면에서는 좌우에 검은 여백이 생깁니다 / 창 크기 변화는 빌드한
+        //          게임에서만 확인할 수 있습니다." 안내 줄.
     }
 
     private void BuildTextPage()
@@ -491,31 +485,18 @@ public class SettingsPanelUI : MonoBehaviour
         // 없으면 이름 뒤에 "(없음)"을 붙인다.
         // 예전에는 없는 글꼴을 골라도 화면이 아무 반응이 없어서(기본 글꼴이 그대로 보인다)
         // 플레이어는 설정이 고장난 줄 알았다. 경고는 콘솔에만 나가서 볼 수도 없었다.
-        bool anyFontMissing = false;
-        if (FontManager.Instance != null)
-        {
-            FontManager.Instance.ProbeFontAvailability();
-            anyFontMissing = FontManager.Instance.AnyFontMissing();
-        }
+        // ProbeFontAvailability()는 글꼴 이름 뒤에 "(없음)"을 붙이는 데 쓰이므로 그대로 둔다.
+        if (FontManager.Instance != null) FontManager.Instance.ProbeFontAvailability();
 
         y = CreateOptionRow(page, y, "글꼴", FontManager.FontOptionLabels,
             () => Settings.fontIndex,
-            v => { SettingsManager.Instance.SetFontIndex(v); UpdateFontPreview(); });
-
-        // 없는 글꼴이 하나라도 있을 때만 왜 그런지 알려 준다.
-        if (anyFontMissing)
-        {
-            CreateNoteRow(page, y,
-                $"{FontManager.MissingMark.Trim()} 표시된 글꼴은 이 컴퓨터에 설치되어 있지 않습니다.\n"
-                + "고르면 기본 글꼴(도트)로 보입니다.");
-            y += NoteHeight;
-        }
+            v => SettingsManager.Instance.SetFontIndex(v));
 
         // (삭제됨) "글씨 크기" 슬라이더가 여기 있었다. 기능을 없앴다.
-        // 미리보기 줄은 남겨 둔다 - 고른 글꼴이 실제로 어떻게 보이는지 알려 주는 역할이다.
-        fontPreviewText = CreateNoteRow(page, y, "");
-        y += NoteHeight;
-        UpdateFontPreview();
+        // (삭제됨) "(없음) 표시된 글꼴은…" 안내 줄과 "미리보기 (도트) — …" 줄도 없앴다.
+        //   - 없음 표시는 글꼴 이름 뒤에 그대로 붙으므로 설명 없이도 알아볼 수 있다.
+        //   - 글꼴을 고르면 설정 화면의 모든 글자가 그 자리에서 그 글꼴로 바뀌므로
+        //     (FontManager.ApplyToAllTexts) 미리보기 한 줄은 겹치는 표시였다.
 
         y = CreateOptionRow(page, y, "텍스트 속도", TextSpeedNames,
             () => Settings.textSpeedLevel,
@@ -539,8 +520,7 @@ public class SettingsPanelUI : MonoBehaviour
 
         y = CreateButtonRow(page, y, "크레딧", "보기", () => CreditsPanelUI.Show());
 
-        CreateNoteRow(page, y,
-            "크레딧에는 만든 사람들과 쓰인 글꼴의 라이선스가 함께 적혀 있습니다.");
+        // (삭제됨) "크레딧에는 만든 사람들과 쓰인 글꼴의 라이선스가 함께 적혀 있습니다." 안내 줄.
     }
 
     private static readonly string[] TextSpeedNames = { "느리게", "보통", "빠르게", "즉시" };
@@ -787,49 +767,14 @@ public class SettingsPanelUI : MonoBehaviour
         return y + RowHeight;
     }
 
-    // 안내 문구 (조작 요소 없음). 두 줄까지 들어간다.
-    private TMP_Text CreateNoteRow(GameObject page, float y, string text)
-    {
-        var go = new GameObject("Note", typeof(RectTransform));
-        go.transform.SetParent(page.transform, false);
-
-        var rt = go.GetComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0f, 1f);
-        rt.anchorMax = new Vector2(1f, 1f);
-        rt.pivot = new Vector2(0.5f, 1f);
-        rt.offsetMin = Vector2.zero;
-        rt.offsetMax = Vector2.zero;
-        rt.sizeDelta = new Vector2(0f, NoteHeight);
-        rt.anchoredPosition = new Vector2(0f, -(y + 12f));
-
-        var note = go.AddComponent<TextMeshProUGUI>();
-        note.text = text;
-        note.fontSize = 16;
-        note.alignment = TextAlignmentOptions.TopLeft;
-        note.color = HintColor;
-        note.raycastTarget = false;
-        return note;
-    }
-
-    // 고른 글꼴이 실제로 어떻게 보이는지 보여주는 한 줄.
-    // 글꼴 자체는 FontManager가 화면의 모든 글자에 입히므로(이 줄도 포함) 여기서는
-    // 문장과 글꼴 이름만 채워 둔다.
-    private void UpdateFontPreview()
-    {
-        if (fontPreviewText == null) return;
-
-        int i = Settings.fontIndex;
-        string name = i >= 0 && i < FontManager.FontOptionNames.Length
-            ? FontManager.FontOptionNames[i]
-            : FontManager.FontOptionNames[0];
-
-        fontPreviewText.text = $"미리보기 ({name}) — 다시 만난 그 애는 여전히 정의의 용사를 말했다.";
-    }
+    // (삭제됨) CreateNoteRow() - 설정 항목 아래에 붙이던 회색 안내 문구 줄.
+    // 항목 이름만으로 뜻이 통하는데 줄마다 설명이 붙어 화면이 빽빽해져서 전부 없앴다.
+    // 이 함수를 쓰던 네 곳(전체 소리 / 전체화면 / 없는 글꼴 / 크레딧)과 글꼴 미리보기 줄도
+    // 같이 지웠다. 각 자리에 "(삭제됨)" 주석을 남겨 두었다.
 
     private void RefreshAllControls()
     {
         foreach (var action in refreshActions) action?.Invoke();
-        UpdateFontPreview();
     }
 
     // ---------------------------------------------------------------------------------

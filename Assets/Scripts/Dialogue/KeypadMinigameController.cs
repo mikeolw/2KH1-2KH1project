@@ -28,7 +28,7 @@ using TMPro;
 //      다시 계산하다 틀릴 일도 없다.
 //
 // ===== 안내문과 힌트 =====
-//   MinigameLabel : 키패드 위에 굵게 뜨는 한 줄 (예: 금고 비밀번호를 입력하라)
+//   MinigameLabel : 키패드 위에 굵게 뜨는 한 줄 (예: 비밀번호를 입력하세요)
 //   MinigameHint  : 그 아래 작게 뜨는 힌트 (예: 어떤 날짜를 세 칸씩 밀어 두었다.)
 // 힌트 칸을 비우면 힌트 줄 자체가 안 나온다.
 //
@@ -65,7 +65,6 @@ public class KeypadMinigameController : MonoBehaviour
     private TMP_Text titleText;
     private TMP_Text hintText;
     private TMP_Text displayText;
-    private TMP_Text messageText;
     private Image displayBg;
 
     private string answer = "";
@@ -112,10 +111,9 @@ public class KeypadMinigameController : MonoBehaviour
         wrongCount = 0;
         input.Clear();
 
-        titleText.text = string.IsNullOrWhiteSpace(label) ? "비밀번호를 입력하라" : label;
+        titleText.text = string.IsNullOrWhiteSpace(label) ? "비밀번호를 입력하세요" : label;
         hintText.text = hint ?? "";
         hintText.gameObject.SetActive(!string.IsNullOrWhiteSpace(hint));
-        messageText.text = "";
         displayBg.color = displayColor;
 
         root.SetActive(true);
@@ -185,7 +183,6 @@ public class KeypadMinigameController : MonoBehaviour
         if (locked || resolved) return;
         if (input.Length >= answer.Length) return;   // 자릿수를 넘겨 입력하지 않는다
         input.Append((char)('0' + n));
-        messageText.text = "";
         RedrawDisplay();
 
         // 자릿수를 다 채우면 알아서 판정한다. [열기]를 따로 누르게 해도 되지만,
@@ -198,19 +195,16 @@ public class KeypadMinigameController : MonoBehaviour
         if (locked || resolved) return;
         if (input.Length == 0) return;
         input.Length -= 1;
-        messageText.text = "";
         RedrawDisplay();
     }
 
     private void PressConfirm()
     {
         if (locked || resolved) return;
-        if (input.Length < answer.Length)
-        {
-            messageText.color = textColor;
-            messageText.text = $"{answer.Length}자리를 다 눌러야 한다.";
-            return;
-        }
+        // 자릿수를 덜 눌렀으면 판정하지 않고 그냥 무시한다. 예전에는 "N자리를 다 눌러야
+        // 한다"고 글자로 알려줬는데, 그 안내를 빼면서 글자 대신 "아무 일도 안 일어난다"로
+        // 바꿨다. 여기서 Judge()로 넘기면 짧은 입력이 무조건 오답 처리되어 시간이 깎인다.
+        if (input.Length < answer.Length) return;
         Judge();
     }
 
@@ -242,8 +236,6 @@ public class KeypadMinigameController : MonoBehaviour
             locked = true;
             displayBg.color = okColor;
             displayText.color = Color.black;
-            messageText.color = okColor;
-            messageText.text = "맞았다. 금고가 열린다.";
             AudioManager.PlaySfx(KeypadCorrectSfx);   // 암호를 맞힌 순간 (겹치지 않게 막지 않고 항상 낸다)
             Invoke(nameof(Success), successHoldSeconds);
             return;
@@ -253,12 +245,11 @@ public class KeypadMinigameController : MonoBehaviour
         // 틀리면 타임어택 시간이 깎인다 (안 돌아가는 중이면 무시).
         // 0초가 되면 TimeAttackController가 알아서 실패 엔딩으로 넘긴다.
         TimeAttackController.Instance?.ApplyPenalty(wrongAnswerPenaltySeconds);
+
+        // 틀렸다는 것은 글자가 아니라 입력칸이 빨개지는 것으로만 알린다.
+        // failHoldSeconds 뒤에 ClearAfterFail이 입력을 지우고 다시 받을 수 있게 돌려놓는다.
         locked = true;
         displayBg.color = failColor;
-        messageText.color = failColor;
-        messageText.text = wrongCount >= 3
-            ? "틀렸다. ...숫자를 그대로 쓰진 않으셨을 거다."   // 몇 번 틀리면 한 번 더 밀어준다
-            : "틀렸다.";
         Invoke(nameof(ClearAfterFail), failHoldSeconds);
     }
 
@@ -339,20 +330,18 @@ public class KeypadMinigameController : MonoBehaviour
         var panel = NewRect("Panel", root.transform, new Vector2(420f, 660f), Vector2.zero);
         MinigameTheme.StyleCard(panel);
 
-        // 머리글
-        var header = NewText("Header", panel, 16, FontStyles.Bold, TextAlignmentOptions.Center,
-            new Vector2(380f, 24f), new Vector2(0f, 296f));
-        header.color = MinigameTheme.Accent;
-        header.characterSpacing = 24f;
-        header.text = "PASSWORD";
+        // 예전에는 맨 위에 "PASSWORD"라는 영문 머리글이 있었다(16pt, 자간 24, y=296).
+        // 다른 창·카드의 영문 머리말을 모두 정리하면서 이것도 뺐다. 머리글이 차지하던
+        // 만큼 안내문과 힌트를 34씩 끌어올려, 카드 위쪽이 휑하게 비지 않게 했다.
+        // 카드 크기(420x660)는 건드리지 않았으므로 입력칸과 숫자 버튼 자리는 그대로다.
 
-        // 안내문
+        // 안내문 (CSV의 MinigameLabel)
         titleText = NewText("Title", panel, 26, FontStyles.Bold, TextAlignmentOptions.Center,
-            new Vector2(380f, 40f), new Vector2(0f, 256f));
+            new Vector2(380f, 40f), new Vector2(0f, 290f));
 
-        // 힌트
+        // 힌트 (CSV의 MinigameHint)
         hintText = NewText("Hint", panel, 17, FontStyles.Normal, TextAlignmentOptions.Center,
-            new Vector2(380f, 60f), new Vector2(0f, 204f));
+            new Vector2(380f, 60f), new Vector2(0f, 238f));
         hintText.color = MinigameTheme.TextDim;
         hintText.textWrappingMode = TextWrappingModes.Normal;
 
@@ -364,9 +353,8 @@ public class KeypadMinigameController : MonoBehaviour
         displayText = NewText("Value", display, 40, FontStyles.Bold, TextAlignmentOptions.Center,
             new Vector2(320f, 60f), Vector2.zero);
 
-        // 판정 문구
-        messageText = NewText("Message", panel, 18, FontStyles.Normal, TextAlignmentOptions.Center,
-            new Vector2(380f, 30f), new Vector2(0f, 72f));
+        // 판정 문구("맞았다 / 틀렸다")를 띄우던 줄이 여기 있었다. 성공·실패는 입력칸
+        // 색으로만 알리기로 해서 통째로 뺐다.
 
         // 숫자 버튼 4줄: 1~9 / 지우기 0 열기
         // 가운데 정렬을 위해 격자 좌표를 직접 계산한다(LayoutGroup을 쓰면 버튼 크기를

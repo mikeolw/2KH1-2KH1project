@@ -125,7 +125,7 @@ public class SaveSlotDialog : MonoBehaviour
 
         // 무조건 골라야 하는 창이라 다른 창보다 위 층(Dialog)에 두고, Esc로 닫히지 않게 한다
         // (onEscape = null이면 Esc가 여기서 멈춰 아래 창도 닫지 않는다).
-        panel = SaveScreenUI.BuildFrame(targetCanvas.transform, "SaveSlotDialog", "SAVE", "기록 남기기",
+        panel = SaveScreenUI.BuildFrame(targetCanvas.transform, "SaveSlotDialog", "기록 남기기",
                                         UILayer.Dialog, null, out RectTransform box, out titleLabel);
 
         int slotCount = SaveManager.SlotCount;
