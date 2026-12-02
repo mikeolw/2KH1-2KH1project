@@ -33,7 +33,7 @@ OBJ_07_Manager,0,0,1,
 OBJ_07_Officer1,-302,88,1,
 OBJ_07_Officer2,586,-347,1,
 OBJ_07_Officer3,-533,-327,1,
-OBJ_07_Pictures,-113,-274,1,
+OBJ_07_Pictures,-135,-274,1,
 OBJ_07_Receipt,384,-229,1,
 OBJ_07_ResourceRoomdoor,-473,36,1,
 OBJ_07_Sofa,24,-324,1,
@@ -93,5 +93,4 @@ OBJ_07_Sofa,24,-324,1,BG_07_InvestigationSite_07
 OBJ_07_Trophy,-647,222,1,BG_07_InvestigationSite_07
 OBJ_07_File,-4,-136,1,BG_07_InvestigationSite_08
 OBJ_07_File2,18,-73,1,BG_07_InvestigationSite_08
-OBJ_07_Pictures,-91,-247,1,BG_07_InvestigationSite_08
 OBJ_07_Receipt,384,-229,1,BG_07_InvestigationSite_08

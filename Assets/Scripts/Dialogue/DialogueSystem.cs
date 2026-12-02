@@ -862,6 +862,20 @@ public class DialogueSystem : MonoBehaviour
             LoadDialogueFromCSV(startCsv);
         }
 
+        // ===== 대본을 새로 틀 때는 AUTO를 꺼진 상태로 시작한다 =====
+        // autoAdvance는 PlayerPrefs("GameSettings_v2")에 저장되는 값이라, 한 번 켜 두면
+        // 게임을 껐다 켜도, 새 게임을 시작해도 계속 켜진 채로 남는다. 그래서 AUTO 버튼을
+        // 잘못 누른 줄 모르고 게임을 다시 켜면 "시작하자마자 장면들이 혼자 지나간다".
+        // 프롤로그(scenario_01)에는 글자가 없는 줄(그림만 보여주는 줄)이 L7·L8·L9로 연달아
+        // 셋이고 각각 장면이 달라서, 그 구간은 읽기 시간(글자수/12)이 0초가 되어 대기시간만으로
+        // 넘어간다 - 슬라이더 최소값(0.2초)이면 장면 셋이 0.6초에 지나간다.
+        //
+        // AUTO는 "지금 이 플레이에서 편하게 보고 싶다"는 뜻의 재생 모드라, 다음 플레이까지
+        // 들고 갈 설정은 아니라고 보고 여기서 끈다. 저장까지 해서 설정창 토글과 실제 동작이
+        // 어긋나지 않게 한다(끄는 김에 SetAutoAdvance가 버튼 색까지 맞춰 준다).
+        if (SettingsManager.Instance != null && SettingsManager.Instance.Current.autoAdvance)
+            SettingsManager.Instance.SetAutoAdvance(false);
+
         // 씬이 새로 시작될 때마다 AUTO 버튼 색을 지금 설정값에 맞춰둔다.
         UpdateAutoButtonVisual();
     }
@@ -1084,10 +1098,11 @@ public class DialogueSystem : MonoBehaviour
                 return;
             }
 
-            // ===== 미니게임 4: 리듬(OSU 방식 - 줄어드는 원이 겹칠 때 누르기) =====
-            // 이 행에 MinigameNotes(노드 개수)가 적혀 있으면 스텁 대신 리듬 미니게임을 띄운다
-            // (RhythmMinigameController.cs 참고). #04에서 아이가 숨어 있는 이불장을 여는
-            // 장면에서 쓴다. 박자를 놓치면 이 행의 TargetEnding으로 바로 갈라진다.
+            // ===== 미니게임 4: 화살표 순서 입력 =====
+            // 이 행에 MinigameNotes(한 줄에 띄울 화살표 개수)가 적혀 있으면 스텁 대신 이
+            // 미니게임을 띄운다 (RhythmMinigameController.cs 참고). #04에서 아이가 숨어
+            // 있는 이불장을 여는 장면에서 쓴다. 한 줄씩 세 번을 제한 시간 안에 통과해야
+            // 하고, 순서를 틀리거나 시간이 다 되면 이 행의 TargetEnding으로 바로 갈라진다.
             if (line.minigameNoteCount > 0)
             {
                 if (RhythmMinigameController.Instance == null)
@@ -2756,6 +2771,33 @@ public class DialogueSystem : MonoBehaviour
             {
                 SetSkipMode(SkipMode.None);
                 return;
+            }
+        }
+
+        // ===== AUTO 중에 직접 넘기려는 입력이 오면 AUTO도 끈다 =====
+        // 위 스킵과 같은 취급이다. 예전에는 이 분기가 스킵에만 있어서, 자동 진행 중에
+        // 플레이어가 "멈춰!" 하고 클릭하면 그 입력으로 한 줄이 더 넘어가고 곧바로
+        // OnPageFullyShown()이 자동 진행을 다시 예약했다. 즉 멈추려고 누를수록 더 빨리
+        // 지나가서, 켜진 줄 모르는 플레이어는 멈출 방법을 찾을 수 없었다.
+        //
+        // 조사 중에는 건드리지 않는다. 조사 화면에서는 자동 진행을 예약하지 않으므로
+        // (OnPageFullyShown 참고) 지금 혼자 넘어가는 중이 아니고, 여기서 꺼 버리면
+        // 일부러 AUTO를 켜 둔 플레이어가 조사를 한 번 하고 나면 AUTO가 풀려 있게 된다.
+        // 암전 중(isFading)과 다른 UI가 열린 경우(IsBlockedByOtherUI)는 위에서 이미 return 했다.
+        if (!IsInvestigationActive() &&
+            SettingsManager.Instance != null && SettingsManager.Instance.Current.autoAdvance)
+        {
+            bool manualAdvancePressed = Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) ||
+                Input.GetKeyDown(KeyCode.KeypadEnter) || (Input.GetMouseButtonDown(0) && !IsPointerOverButton());
+            if (manualAdvancePressed)
+            {
+                // HandleSettingsChanged()가 예약된 대기 코루틴을 취소하고 버튼 색도 꺼 준다.
+                SettingsManager.Instance.SetAutoAdvance(false);
+
+                // 이미 다 찍힌 줄이면 이번 입력은 해제 용도로만 쓴다(스킵과 같은 이유 - 멈추고
+                // 싶었던 줄을 그대로 지나쳐 버리지 않도록). 아직 찍히는 중이면 평소처럼
+                // "글자 즉시 완성"까지는 해 주는 게 자연스러우므로 막지 않고 흘려보낸다.
+                if (!isTyping) return;
             }
         }
 

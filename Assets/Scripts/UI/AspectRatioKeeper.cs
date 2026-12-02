@@ -106,7 +106,14 @@ public class AspectRatioKeeper : MonoBehaviour
         if (dotRefreshCountdown > 0)
         {
             dotRefreshCountdown--;
-            if (dotRefreshCountdown == 0) UIKit.RefreshDotSprites();
+            if (dotRefreshCountdown == 0)
+            {
+                UIKit.RefreshDotSprites();
+
+                // 같은 이유로 pixelPerfect도 새 배율을 보고 다시 판단한다
+                // (ApplyPixelPerfect 위의 설명 참고). 배율을 읽어야 하므로 여기서 한다.
+                RefreshPixelPerfect();
+            }
         }
     }
 
@@ -216,12 +223,53 @@ public class AspectRatioKeeper : MonoBehaviour
                 canvas.planeDistance = 100f;
             }
 
-            // ===== 그림이 흐려지는 것을 막는다 =====
-            // pixelPerfect를 켜면 유니티가 UI 요소를 화면의 정수 픽셀 자리에 딱 맞춰 그린다.
-            // 꺼져 있으면 그림이 픽셀과 픽셀 사이(예: x=340.5)에 걸쳐 그려지면서 인접 픽셀이
-            // 섞여(바이리니어 보간) 선이 한 픽셀 번지고, 원화보다 흐릿해 보인다.
-            // 이 게임은 움직이는 UI가 거의 없고 선화가 많아서 켜두는 쪽이 훨씬 선명하다.
-            canvas.pixelPerfect = true;
+            // pixelPerfect는 아래 ApplyPixelPerfect()가 캔버스 배율을 보고 켜고 끈다.
+            ApplyPixelPerfect(canvas);
+        }
+    }
+
+    // =================================================================================
+    // 작은 창에서 도트 글씨가 깨지는 문제
+    // =================================================================================
+    // ===== 그림이 흐려지는 것을 막으려고 켜 두었던 것 =====
+    // pixelPerfect를 켜면 유니티가 UI 요소를 화면의 정수 픽셀 자리에 딱 맞춰 그린다.
+    // 꺼져 있으면 그림이 픽셀과 픽셀 사이(예: x=340.5)에 걸쳐 그려지면서 인접 픽셀이
+    // 섞여(바이리니어 보간) 선이 한 픽셀 번지고, 원화보다 흐릿해 보인다.
+    // 이 게임은 움직이는 UI가 거의 없고 선화가 많아서 켜두는 쪽이 훨씬 선명하다.
+    //
+    // ===== 그런데 글씨에는 독이 된다 =====
+    // 캔버스 배율이 정수가 아닐 때(창을 작게 줄이면 1보다 작은 소수가 된다) pixelPerfect는
+    // 글자 한 자 한 자의 네모(쿼드)를 따로따로 정수 자리로 당긴다. 그러면 글자마다 당겨지는
+    // 방향이 제각각이라 글자 사이 간격이 1픽셀씩 늘었다 줄었다 하고, 자소가 서로 붙거나
+    // 획이 한 줄 사라진 것처럼 보인다. 도트 글꼴은 획이 1픽셀이라 이 영향을 그대로 받아
+    // "읽을 수 없게 깨진" 모양이 된다. (그림은 큼직해서 티가 안 난다)
+    //
+    // ===== 그래서 배율이 정수일 때만 켠다 =====
+    // 전체화면이나 1440x1080 그대로일 때(배율 1, 2, 3...)는 켜서 선화를 선명하게 두고,
+    // 창을 줄여 배율이 0.92 같은 소수가 되면 끈다. 꺼도 글씨가 조금 부드러워질 뿐
+    // 깨지지는 않으므로 읽을 수 있다.
+    private const float IntegerScaleTolerance = 0.01f;
+
+    private static void ApplyPixelPerfect(Canvas canvas)
+    {
+        if (canvas == null) return;
+
+        float scale = canvas.scaleFactor;
+        // 배율을 아직 못 읽은 상태(0)면 예전처럼 켜 둔다 - 다음 프레임에 다시 판단한다.
+        bool integerScale = scale <= 0.0001f ||
+                            Mathf.Abs(scale - Mathf.Round(scale)) <= IntegerScaleTolerance;
+        canvas.pixelPerfect = integerScale;
+    }
+
+    // 창 크기가 바뀌면 배율도 바뀌므로 모든 캔버스를 다시 판단한다.
+    private void RefreshPixelPerfect()
+    {
+        Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include);
+        foreach (var canvas in canvases)
+        {
+            if (canvas.transform.parent != null &&
+                canvas.transform.parent.GetComponentInParent<Canvas>() != null) continue;
+            ApplyPixelPerfect(canvas);
         }
     }
 }

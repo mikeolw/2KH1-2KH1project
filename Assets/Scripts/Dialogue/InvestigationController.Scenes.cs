@@ -344,12 +344,13 @@ public partial class InvestigationController
     //
     // 화면ID -> (이야기해야 하는 오브젝트 전원, 화자, 대사)
     //
-    // ===== 왜 "처음 조사한 클릭"에서만 검사하나 =====
-    // Inspect()는 이 표를 firstInspectionOfThisHotspot(MarkInspected의 반환값)이 true일
-    // 때만 본다. 전원과 이야기를 마친 뒤 같은 사람을 또 눌러도 혼잣말이 다시 나오면
-    // 안 되기 때문이다. "마지막 한 명을 처음 누른 클릭"만 조건을 통과하므로 한 번만 나온다.
+    // ===== 조건을 채운 뒤로는 한 명만 눌러도 나온다 =====
+    // 예전에는 "마지막 한 명을 처음 누른 클릭"에서만 검사해서, 이 혼잣말이 평생 한 번만
+    // 나왔다. 그 한 번을 흘려 넘기면 다시 들을 길이 없고, 다시 보려고 네 명을 다 눌러도
+    // 소용이 없어서 불편했다. 지금은 전원과 이야기를 마쳤는지만 보므로, 조건을 채운
+    // 뒤에는 넷 중 아무나 한 명만 눌러도 그 사람 대사 끝에 이어서 다시 나온다.
     // (누른 기록 inspectedHotspots는 세이브에 저장되니 - SaveData.inspectedHotspots -
-    //  이어하기로 돌아와도 이미 들은 혼잣말이 되풀이되지 않는다.)
+    //  이어하기로 돌아와도 "이미 전원과 이야기했다"는 상태가 그대로 유지된다.)
     private static readonly Dictionary<string, (string[] hotspotKeys, string speaker, string line)> AllTalkedMonologues =
         new Dictionary<string, (string[], string, string)>(StringComparer.OrdinalIgnoreCase)
         {
@@ -377,7 +378,7 @@ public partial class InvestigationController
 
         // 아직 이야기하지 않은 사람이 한 명이라도 있으면 그냥 넘어간다.
         // (MarkInspected가 이미 방금 누른 사람을 기록해둔 뒤이므로, 마지막 한 명을 누른
-        //  클릭에서 이 검사가 처음으로 전부 통과한다)
+        //  클릭에서 이 검사가 처음으로 전부 통과한다. 그 뒤로는 넷 중 누구를 눌러도 통과한다)
         foreach (string key in info.hotspotKeys)
         {
             if (!inspectedHotspots.Contains(TextKey(activeScreenId, key))) return;

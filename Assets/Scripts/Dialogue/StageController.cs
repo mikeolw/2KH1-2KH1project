@@ -649,7 +649,7 @@ public class StageController : MonoBehaviour
     {
         get
         {
-            if (standingSlots == null) return NoStandingKey;
+            if (standingSlots == null) return StandinglessKey;
 
             var keys = new List<string>();
             for (int i = 0; i < standingSlots.Length; i++)
@@ -660,7 +660,7 @@ public class StageController : MonoBehaviour
                 if (!string.IsNullOrEmpty(key) && !keys.Contains(key)) keys.Add(key);
             }
 
-            if (keys.Count == 0) return NoStandingKey;
+            if (keys.Count == 0) return StandinglessKey;
             keys.Sort(System.StringComparer.Ordinal);   // 자리 순서가 달라도 같은 열쇠가 되게
             return string.Join("+", keys);
         }
@@ -668,6 +668,26 @@ public class StageController : MonoBehaviour
 
     // 아무도 서 있지 않을 때 쓰는 열쇠 (내레이션, 배경만 있는 장면).
     public const string NoStandingKey = "none";
+
+    // ===== 아무도 서 있지 않은 장면은 "배경마다" 자리를 따로 둔다 =====
+    // 사람이 서 있는 장면은 "스탠딩 한 종류 = 중심점 하나"가 맞다. 그래야 장면이 넘어가도
+    // 같은 사람의 말풍선이 건너뛰지 않는다. 그런데 아무도 안 서 있는 장면은 따라다닐
+    // 사람이 없으므로 그 규칙을 지킬 이유가 없고, 지키면 오히려 손해다. 프롤로그처럼
+    // 인물이 배경 그림 안에 그려져 있는 장면이 그렇다 - 말풍선은 스탠딩만 피할 줄 알아서
+    // (SpeechBubble.CollectObstacles) 배경에 그려진 얼굴은 보지 못하고 그냥 덮어 버린다.
+    //
+    // 예전에는 이런 줄이 전부 "none" 하나를 같이 썼다. 게임 전체에서 가장 많이 쓰이는
+    // 열쇠(시나리오 전체에 255줄)인데 자리는 한 점뿐이라, 어떤 배경에서는 맞고 어떤
+    // 배경에서는 얼굴 위에 놓였다. 배치 도구로 한 장면을 맞추면 나머지 수백 줄이 전부
+    // 따라 움직이는 것도 같은 이유였다.
+    //
+    // 그래서 배경 이름을 열쇠에 붙인다.  none  ->  none:BG_Past01_Scene7
+    // 배경별로 적어 둔 자리가 없으면 예전 "none" 자리로 떨어진다
+    // (BubbleLayout.TryGetPosition). 그래서 지금까지 잡아 둔 none 좌표는 그대로 살아 있다.
+    public string StandinglessKey =>
+        string.IsNullOrWhiteSpace(currentBackgroundName)
+            ? NoStandingKey
+            : NoStandingKey + ":" + currentBackgroundName.Trim();
 
     // ===== 말하는 사람이 서 있으면 "그 사람"이 중심점의 주인이다 =====
     // 두 사람이 함께 서 있는 장면에서, 말풍선이 둘 사이 한 점에만 뜨면 누가 말하는지
@@ -681,7 +701,21 @@ public class StageController : MonoBehaviour
     public string BubbleAnchorKey(string speaker, string talkerSpec)
     {
         string own = SpeakerStandingKey(speaker, talkerSpec);
-        return string.IsNullOrEmpty(own) ? StageAnchorKey : own;
+        if (!string.IsNullOrEmpty(own)) return own;
+
+        // ===== 이름이 있는 화자가 화면에 없으면, 서 있는 남의 자리를 빌리지 않는다 =====
+        // 무대 열쇠는 "지금 서 있는 사람"의 자리다. 화면에 없는 사람이 말하는데 그 자리를
+        // 쓰면, 말풍선이 엉뚱한 인물 옆에 붙어서 그 사람이 말하는 것처럼 보인다.
+        // (예: 아이가 서 있는 장면에서 서길동이 말하면 말풍선이 아이 자리에 떴다.
+        //  서길동처럼 Characters.csv에 등록되지 않은 화자는 스탠딩을 찾을 수 없어
+        //  반드시 이 경우가 된다 - 등록 안 된 화자가 일곱 명, 49줄 있다.)
+        //
+        // 그래서 사람이 안 서 있는 장면과 같은 자리(배경별 none)를 쓴다. 화자 이름이
+        // 비어 있는 내레이션은 예전처럼 무대 열쇠를 쓴다 - 그건 "지금 서 있는 사람들을
+        // 피하는 한 점"이 맞는 동작이다.
+        if (!string.IsNullOrWhiteSpace(speaker)) return StandinglessKey;
+
+        return StageAnchorKey;
     }
 
     // 말하는 사람의 스탠딩 열쇠. 그 사람이 화면에 서 있지 않으면 빈 문자열.

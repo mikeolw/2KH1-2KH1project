@@ -303,14 +303,11 @@ public class DialogueLogController : MonoBehaviour
         }
 
         // ----- 머리말 -----
-        var kicker = CreateText(box.transform, "Kicker", "DIALOGUE LOG", 14, FontStyles.Bold, KickerColor);
-        PlaceTopLeft(kicker.rectTransform, Pad, 40f, 400f, 20f);
-        kicker.characterSpacing = 36f;
-
+        // "대화 기록" 위에 있던 영문 머리말("DIALOGUE LOG")은 없앴다 (다른 창들과 같이 정리).
         var title = CreateText(box.transform, "Title", "대화 기록", 36, FontStyles.Bold, TitleColor);
         PlaceTopLeft(title.rectTransform, Pad, 56f, 400f, 54f);
 
-        // ----- 닫기 (오른쪽 위) + ESC 표기 -----
+        // ----- 닫기 (오른쪽 위) -----
         var close = new GameObject("Btn_Close", typeof(RectTransform), typeof(Image), typeof(Button));
         close.transform.SetParent(box.transform, false);
         PlaceTopLeft((RectTransform)close.transform, BoxWidth - Pad - 48f, 44f, 48f, 48f);
@@ -332,10 +329,8 @@ public class DialogueLogController : MonoBehaviour
         closeBtn.colors = colors;
         closeBtn.onClick.AddListener(Close);
 
-        var esc = CreateText(box.transform, "EscHint", "ESC", 11, FontStyles.Bold, DimTextColor);
-        PlaceTopLeft(esc.rectTransform, BoxWidth - Pad - 48f, 98f, 48f, 16f);
-        esc.alignment = TextAlignmentOptions.Top;
-        esc.characterSpacing = 15f;
+        // X 아래에 있던 "ESC" 표기도 뺐다 (UIKit.CreateCloseButton과 같은 이유).
+        // Esc 키로 닫히는 동작은 그대로다.
 
         // ----- 목록 (스크롤) -----
         float listWidth = BoxWidth - Pad * 2f - ScrollBarSpace;

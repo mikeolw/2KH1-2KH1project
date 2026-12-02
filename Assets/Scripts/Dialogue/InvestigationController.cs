@@ -1012,8 +1012,7 @@ public partial class InvestigationController : MonoBehaviour
         pendingFollowUps = null;
 
         // 한 번이라도 누른 오브젝트에는 작은 체크를 붙인다 (CreateHotspot 아래 MarkInspected 참고).
-        // 반환값은 "이번 클릭이 이 오브젝트의 첫 조사인가"다 - 아래 혼잣말 판정에 쓴다.
-        bool firstInspectionOfThisHotspot = MarkInspected(obj);
+        MarkInspected(obj);
 
         // 경찰서: 다른 오브젝트를 충분히 조사했으면 아이가 나타난다.
         RevealPoliceChildIfNeeded();
@@ -1103,6 +1102,18 @@ public partial class InvestigationController : MonoBehaviour
                 var srcHotspot = srcScreen.hotspots.Find(h => h.key == src.hotspotKey);
                 if (srcHotspot != null && !string.IsNullOrWhiteSpace(srcHotspot.text))
                 {
+                    // ===== 원본 줄에 "이어지는 줄"이 달려 있으면 그것까지 같이 보여준다 =====
+                    // 예전에는 첫 줄 하나만 재생하고 곧바로 return 했다. 그런데 #01 서랍은
+                    // 둘째 줄에 금고 비밀번호의 단서(생일 축하 카드의 날짜)가 들어 있어서,
+                    // 7장에서 서랍을 다시 열면 "어질러져 있다" 한 줄만 나오고 정작 필요한
+                    // 단서는 영영 볼 수 없었다. 원본 줄을 빌려 쓸 때는 그 줄에 딸린
+                    // followUps도 함께 빌려 와야 "#01에서 조사한 것과 같은 내용"이 된다.
+                    // (pendingFollowUps는 이 Inspect() 앞부분에서 이미 비워 두었다)
+                    if (srcHotspot.followUps != null && srcHotspot.followUps.Count > 0)
+                    {
+                        pendingFollowUps = new Queue<InvestigationFollowUpLine>(srcHotspot.followUps);
+                        followUpDefaultSpeaker = "";   // 지문으로 보여준다(첫 줄과 같다)
+                    }
                     ShowLineInDialogue("", srcHotspot.text.Trim(), fromObject: true);
                     return;
                 }
@@ -1250,9 +1261,10 @@ public partial class InvestigationController : MonoBehaviour
                                       ? grantedItemIds[0] : obj.itemId);
         }
 
-        // 화면의 "사람 전원"과 이야기를 마치는 순간 나오는 혼잣말을 대사 맨 끝에 붙인다
-        // (AllTalkedMonologues 참고). 처음 조사한 클릭에서만 검사하므로 한 번만 나온다.
-        if (firstInspectionOfThisHotspot) AppendAllTalkedMonologue(obj.gameObject.name);
+        // 화면의 "사람 전원"과 이야기를 마쳤으면 그 혼잣말을 대사 맨 끝에 붙인다
+        // (AllTalkedMonologues 참고). 전원과 이야기를 마친 뒤로는 그 중 누구를 눌러도 다시
+        // 나온다 - 한 번 놓치면 영영 못 듣던 예전 방식이 너무 불편했기 때문이다.
+        AppendAllTalkedMonologue(obj.gameObject.name);
 
         // 경찰서 아이: 이 대사를 닫으면 사라진다 (DismissTalkLine에서 처리).
         policeChildVanishPending = IsPoliceChild(activeScreenId, obj.gameObject.name);

@@ -681,7 +681,9 @@ public static class UIKit
         return hover;
     }
 
-    // 닫기 X (48x48) + 아래 "ESC" 표기. x, y는 X 상자의 왼쪽 위.
+    // 닫기 X (48x48). x, y는 X 상자의 왼쪽 위.
+    // X 아래에 "ESC"라고 작게 적어 두었었는데, X 모양만으로 닫는 버튼인 줄 알 수 있고
+    // 화면마다 작은 영문이 붙어 어수선해서 뺐다. Esc 키로 닫히는 동작은 그대로다.
     public static Button CreateCloseButton(Transform parent, float x, float y, UnityEngine.Events.UnityAction onClick)
     {
         var close = CreateOutlinedButton(parent, "CloseButton", x, y, 48f, 48f, onClick, out var border);
@@ -690,11 +692,6 @@ public static class UIKit
         CenterRotated(a.rectTransform, Vector2.zero, 45f);
         CenterRotated(b.rectTransform, Vector2.zero, -45f);
         AddHoverLine(close.gameObject, border, new Graphic[] { a, b }, UITheme.ButtonText, UITheme.Title);
-
-        var esc = CreateLabel(parent, "EscHint", "ESC", 11, FontStyles.Bold, UITheme.Muted);
-        esc.alignment = TextAlignmentOptions.Top;
-        esc.characterSpacing = 10f;
-        PlaceTopLeft(esc.rectTransform, x, y + 54f, 48f, 16f);
         return close;
     }
 
@@ -703,16 +700,16 @@ public static class UIKit
     // ---------------------------------------------------------------------------------
 
     // ▬ (강조 막대)
-    // KICKER  (머리말, 작은 영문)
     // 제목    (큰 글자)
-    // x, y는 강조 막대의 왼쪽 위. 머리말은 y+16, 제목은 y+32에 놓인다.
-    public static void CreateHeader(Transform parent, float x, float y, string kicker, string title,
-                                    out TMP_Text kickerText, out TMP_Text titleText, float width = 900f)
+    // x, y는 강조 막대의 왼쪽 위. 제목은 y+32에 놓인다.
+    //
+    // 제목 위에 작은 영문 머리말(INVENTORY, EVIDENCE · DOCUMENT 같은 것)을 함께 찍었었다.
+    // 한글 제목이 바로 아래에 같은 뜻으로 적혀 있어 겹치는 글자였고, 창마다 붙어 화면이
+    // 어수선해져서 없앴다. 자리는 그대로 두어 막대와 제목 사이 여백으로 남는다.
+    public static void CreateHeader(Transform parent, float x, float y, string title,
+                                    out TMP_Text titleText, float width = 900f)
     {
         AddRect(parent, "TopAccent", x, y, 120f, 3f, UITheme.Accent);
-        kickerText = CreateLabel(parent, "Kicker", kicker, 14, FontStyles.Bold, UITheme.Kicker);
-        kickerText.characterSpacing = 20f;
-        PlaceTopLeft(kickerText.rectTransform, x, y + 16f, width, 20f);
         titleText = CreateLabel(parent, "Title", title, 36, FontStyles.Bold, UITheme.Title);
         PlaceTopLeft(titleText.rectTransform, x, y + 32f, width, 54f);
     }

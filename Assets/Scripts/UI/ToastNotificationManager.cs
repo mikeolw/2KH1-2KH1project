@@ -10,8 +10,8 @@ using TMPro;
 // InventoryManager.OnItemAdded를 구독해서 큐에 쌓고, 한 번에
 // 하나씩 순서대로(오른쪽에서 나타나며 왼쪽으로 슬라이드인 -> 잠깐 유지 -> 오른쪽으로
 // 슬라이드아웃하며 사라짐) 보여준다.
-// (예전에는 수첩 메모가 추가될 때도 띄웠다. 수첩 기능을 없애면서 아이템만 남았고,
-//  분류 글자(kicker)를 받는 구조는 그대로라 다른 알림이 필요하면 바로 쓸 수 있다)
+// (예전에는 수첩 메모가 추가될 때도 띄웠다. 수첩 기능을 없애면서 아이템만 남았다.
+//  그때 쓰던 분류 글자 "ITEM"/"NOTE"도 지금은 없다 - 아래 ToastRequest 참고)
 //
 // GameBootstrap이 InventoryManager와 같은 "씬 단위 매니저"로 자동 생성한다
 // (DontDestroyOnLoad가 아니다). 그래서 씬이 바뀌면 이 매니저와 큐에 남아있던 알림이 함께
@@ -41,9 +41,10 @@ public class ToastNotificationManager : MonoBehaviour
 
     private Transform canvasTransform;
 
+    // 위쪽에 작은 영문 분류 글자(ITEM / NOTE)를 한 줄 더 찍던 kicker 칸은 없앴다.
+    // 다른 창들의 영문 머리말을 정리하면서 같이 뺐다.
     private struct ToastRequest
     {
-        public string kicker;    // 위쪽 작은 분류 글자 (ITEM / NOTE)
         public string message;
         public Sprite icon;      // 아이템 그림. 없으면 메모 아이콘을 쓴다.
     }
@@ -90,14 +91,14 @@ public class ToastNotificationManager : MonoBehaviour
         ItemDatabase.ItemInfo info = ItemDatabase.Get(itemId);
         if (info == null) return;
 
-        Enqueue("ITEM", $"{info.displayName} 획득", info.GetIcon());
+        Enqueue($"{info.displayName} 획득", info.GetIcon());
     }
 
-    private void Enqueue(string kicker, string message, Sprite icon)
+    private void Enqueue(string message, Sprite icon)
     {
         if (canvasTransform == null) return;
 
-        queue.Enqueue(new ToastRequest { kicker = kicker, message = message, icon = icon });
+        queue.Enqueue(new ToastRequest { message = message, icon = icon });
         if (!isShowing) StartCoroutine(ProcessQueue());
     }
 
@@ -157,25 +158,9 @@ public class ToastNotificationManager : MonoBehaviour
             contentStartX = isItem ? 64f : 58f;
         }
 
-        // 위: 작은 분류 글자 (ITEM / NOTE)
-        var kickerGo = new GameObject("Kicker", typeof(RectTransform));
-        kickerGo.transform.SetParent(go.transform, false);
-        var kickerRt = kickerGo.GetComponent<RectTransform>();
-        kickerRt.anchorMin = new Vector2(0f, 1f);
-        kickerRt.anchorMax = new Vector2(1f, 1f);
-        kickerRt.pivot = new Vector2(0f, 1f);
-        kickerRt.offsetMin = new Vector2(contentStartX, -28f);
-        kickerRt.offsetMax = new Vector2(-14f, -11f);
-        var kicker = kickerGo.AddComponent<TextMeshProUGUI>();
-        kicker.text = request.kicker;
-        kicker.fontSize = 11;
-        kicker.fontStyle = FontStyles.Bold;
-        kicker.characterSpacing = 30f;
-        kicker.alignment = TextAlignmentOptions.TopLeft;
-        kicker.color = hasArt ? KickerColor : new Color(1f, 1f, 1f, 0.6f);
-        kicker.raycastTarget = false;
-
-        // 아래: 알림 문구
+        // 알림 문구.
+        // 위에 작은 영문 분류 글자("ITEM")를 한 줄 더 찍었었는데, 다른 창들의 영문 머리말을
+        // 없애면서 같이 뺐다. 그 자리가 비므로 문구를 카드 높이 가운데에 놓는다.
         var textGo = new GameObject("Text", typeof(RectTransform));
         textGo.transform.SetParent(go.transform, false);
 
@@ -183,12 +168,12 @@ public class ToastNotificationManager : MonoBehaviour
         textRt.anchorMin = Vector2.zero;
         textRt.anchorMax = Vector2.one;
         textRt.offsetMin = new Vector2(contentStartX, 8f);
-        textRt.offsetMax = new Vector2(-14f, -27f);
+        textRt.offsetMax = new Vector2(-14f, -8f);
 
         var tmp = textGo.AddComponent<TextMeshProUGUI>();
         tmp.text = request.message;
         tmp.fontSize = 17;
-        tmp.alignment = TextAlignmentOptions.TopLeft;
+        tmp.alignment = TextAlignmentOptions.Left;
         tmp.color = hasArt ? MessageColor : Color.white;
         tmp.overflowMode = TextOverflowModes.Ellipsis;
         tmp.textWrappingMode = TextWrappingModes.NoWrap;

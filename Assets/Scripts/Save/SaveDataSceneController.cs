@@ -88,7 +88,7 @@ public class SaveDataSceneController : MonoBehaviour
 
         bool saveMode = OpenMode == Mode.Save;
         var root = SaveScreenUI.BuildFrame(canvas.transform, "SaveDataScreen",
-                                           saveMode ? "SAVE" : "LOAD", saveMode ? "기록 남기기" : "이어하기",
+                                           saveMode ? "기록 남기기" : "이어하기",
                                            UILayer.Panel, OnClickBack,   // Esc = 돌아가기
                                            out RectTransform box, out subtitleText);
 

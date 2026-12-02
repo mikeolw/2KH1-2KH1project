@@ -155,8 +155,7 @@ public class CreditsPanelUI : MonoBehaviour
         UIKit.PixelBox(boxImg, UITheme.Line);
 
         // ----- 머리말 / 닫기 -----
-        CreateHeader(box.transform, Pad, 44f, "CREDITS", "만든 사람들",
-                     out _, out _, BoxWidth - Pad * 2f - 80f);
+        CreateHeader(box.transform, Pad, 44f, "만든 사람들", out _, BoxWidth - Pad * 2f - 80f);
         CreateCloseButton(box.transform, BoxWidth - Pad - 48f, 44f, Close);
 
         // ----- 스크롤 영역 -----
