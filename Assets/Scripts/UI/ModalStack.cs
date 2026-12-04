@@ -14,6 +14,7 @@ using UnityEngine;
 // ===== 이제는 =====
 //   - 창은 열릴 때 이 목록에 올라가고 닫힐 때 빠진다 (ModalWindow 부품이 알아서 한다).
 //   - Esc는 여기 한 곳에서만 읽고, "가장 나중에 열린 창" 하나에만 전달한다.
+//     열린 창이 없으면 Esc는 환경설정을 연다 (게임 화면/타이틀, OpenSettingsByEscape 참고).
 //   - "창이 하나라도 떠 있나?"는 IsAnyOpen / BlocksDialogue 하나로 물어보면 된다.
 //
 // ===== 새 창을 만들 때 =====
@@ -126,8 +127,22 @@ public class ModalStack : MonoBehaviour
     {
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
         var top = Top;
-        if (top == null) return;
+        if (top == null)
+        {
+            OpenSettingsByEscape();
+            return;
+        }
         top.onEscape?.Invoke();   // null이면 Esc가 이 창에서 멈춘다 (아래 창도 닫지 않음)
+    }
+
+    // 열린 창이 하나도 없을 때 Esc = 환경설정 열기.
+    //   - 게임 화면: 게임 씬 안의 설정 창을 띄운다 (퀵바 설정 버튼과 같음)
+    //   - 타이틀:    환경설정 버튼과 똑같이 타이틀 위에 설정 창을 띄운다
+    // 선택지가 떠 있을 때는 선택지가 "Esc로 닫히지 않는 창"으로 등록돼 있어서 여기까지 오지 않는다.
+    private static void OpenSettingsByEscape()
+    {
+        if (UIManager.Instance != null) UIManager.Instance.OpenSettingsScene();
+        else if (TitleManager.Current != null) TitleManager.Current.OpenSettings();
     }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
