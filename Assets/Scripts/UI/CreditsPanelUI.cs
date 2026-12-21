@@ -54,7 +54,19 @@ public class CreditsPanelUI : MonoBehaviour
         ("AUDIO",       "Music & Sound Design", "UTF-8"),
 
         ("PROGRAMMING", "Programming",          "흑성게, M, UTF-8"),
+
+        // 플레이테스트 설문에서 크레딧 기재를 선택한 분들. 설문에 적어주신 표기 그대로 쓴다.
+        ("SPECIAL THANKS", "Playtest",          "bonk8, 갓파게슝, 마, 수정"),
     };
+
+    // ===== 생성형 AI 사용 고지 =====
+    // 제작 과정에서 생성형 AI를 쓰지 않은 범위와 쓴 범위를 밝힌다.
+    // 배포처에 따라 AI 사용 여부 고지를 요구하는 곳이 있고, 빌드만 받아 본 사람도 확인할 수
+    // 있어야 하므로 별도 문서가 아니라 게임 안 크레딧에 함께 둔다.
+    private const string AiNotice =
+        "이 게임은 그림, 글, 음악을 제작하는데 있어서는 생성형 AI를 사용하지 않았습니다.\n" +
+        "그러나, 프로그래밍(코드), 게임 내부 조사 서류의 양식 제작, UI 디자인, 번역에 " +
+        "있어서는 생성형 AI를 사용하였습니다. 참고 바랍니다.";
 
     // ===== 글꼴 라이선스 =====
     // 전문은 Assets/TextMesh Pro/Resources/Fonts & Materials/NeoDunggeunmo-OFL.txt 에 있다.
@@ -164,6 +176,7 @@ public class CreditsPanelUI : MonoBehaviour
         var content = BuildScroll(box.transform, Pad, ScrollTop, innerW, innerH);
 
         BuildCreditsSections(content, innerW);
+        BuildAiNoticeSection(content);
         BuildLicenseSection(content, innerW);
 
         // ----- 꼬리말 -----
@@ -283,6 +296,19 @@ public class CreditsPanelUI : MonoBehaviour
         var nameElem = nameText.gameObject.AddComponent<LayoutElement>();
         nameElem.preferredWidth = innerW - ColumnGap - roleW;
         nameElem.flexibleWidth = 1f;
+    }
+
+    // ---------------------------------------------------------------------------------
+    // 생성형 AI 사용 고지
+    // ---------------------------------------------------------------------------------
+    // 명단과 달리 역할/이름 두 칸이 아니라 줄글 한 덩어리라 별도로 쌓는다.
+    // 글꼴 라이선스 문단과 같은 크기·색을 써서 "읽는 글" 묶음으로 보이게 한다.
+    // 묶음 제목은 달지 않는다. 제목 없이 글만 두므로 위 여백은 글자 margin으로 직접 준다.
+    private void BuildAiNoticeSection(RectTransform content)
+    {
+        var body = MakeWrappedText(content, "AiNotice", AiNotice, 17, FontStyles.Normal, UITheme.Hint);
+        body.lineSpacing = 4f;
+        body.margin = new Vector4(0f, 40f, 0f, 0f);
     }
 
     // ---------------------------------------------------------------------------------
