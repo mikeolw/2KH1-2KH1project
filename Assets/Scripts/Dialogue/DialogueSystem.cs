@@ -285,6 +285,36 @@ public class DialogueSystem : MonoBehaviour
     private GameObject dialogueTopEdge;              // 그림이 없을 때만 그리는 위쪽 픽셀 테두리
     private Button logButton;                        // LOG(대사 기록) 버튼 - 코드로 만들 때만 생긴다
     private bool quickButtonsMadeByCode;             // AUTO/SKIP을 코드로 만들었는지 (그림이 있으면 글자만 보이게 한다)
+
+    // ===== 씬이 막 시작된 동안에는 퀵버튼(AUTO/SKIP/SKIP ALL/LOG)을 받지 않는다 =====
+    // 타이틀의 "시작하기" 버튼은 화면 오른쪽 아래(오른쪽에서 72, 아래에서 72, 가로 280)에 있고,
+    // 게임 씬의 퀵버튼은 대화창 오른쪽 위 흰 선 위에 놓인다. 두 캔버스 모두 1440x1080 기준이라
+    // 좌표를 그대로 비교할 수 있는데, 실제로 이렇게 겹친다.
+    //
+    //   시작하기 : x 1088~1368, y 212~270
+    //   SKIP ALL : x 1110~1202, y 219~259   <- 시작하기 영역 안에 통째로 들어간다
+    //   LOG      : x 1218~1266, y 219~259   <- 역시 통째로 들어간다
+    //
+    // 그래서 "시작하기"를 누른 자리에서 마우스를 움직이지 않고 첫 대사를 넘기려고 한 번 더
+    // 누르면, 그 클릭이 SKIP ALL에 들어가 프롤로그가 혼자 몇 초 동안 쭉 넘어가 버렸다.
+    // 게다가 그 클릭은 대사를 넘기지도 않는다(IsPointerOverButton이 삼킨다). 누른 사람에게는
+    // "아무 반응이 없더니 갑자기 대사가 휘리릭 지나간다"로 보여서 원인을 찾기가 어려웠다.
+    //
+    // 근본 해결은 둘 중 하나를 다른 자리로 옮기는 것이지만, 그건 화면 구도를 바꾸는 일이라
+    // 여기서는 "씬이 시작되고 잠깐은 퀵버튼을 누른 것으로 치지 않는다"로 막는다.
+    // 이 시간 안에 눌러도 아무 일도 일어나지 않을 뿐, 버튼이 회색으로 변하지는 않는다.
+    //
+    // ===== AUTO는 막지 않는다 =====
+    // AUTO는 x 960~1022라서 시작하기(x 1088~)와 애초에 겹치지 않는다. 잘못 눌릴 일이 없으니
+    // 막을 이유도 없고, 시작하자마자 자동 진행으로 보고 싶은 사람을 괜히 기다리게 할 뿐이다.
+    // 막는 것은 SKIP / SKIP ALL / LOG 셋이다.
+    private const float QuickButtonGraceSeconds = 2.5f;
+
+    // 퀵버튼을 다시 받기 시작하는 시각. Start()에서 정한다.
+    // Time.timeScale의 영향을 받지 않도록 unscaledTime을 쓴다 (미니게임이 시간 배속을 건드려도
+    // 유예 시간이 늘었다 줄었다 하지 않게).
+    private float quickButtonsReadyAt;
+
     private const float SpeakerBoxHeight = 56f;     // 이름 칸 높이
     private const float SentenceFontSize = 28f;     // 대사 글자 크기 (Figma DialogueBox)
     private const float SpeakerFontSize = 26f;      // 이름 글자 크기 (Figma DialogueBox)
@@ -536,6 +566,7 @@ public class DialogueSystem : MonoBehaviour
     // LOG 버튼: 위 화살표 키와 같은 조건(대사 진행 중, 다른 창이 없을 때)에서만 대사 기록을 연다.
     private void OpenDialogueLog()
     {
+        if (QuickButtonsLocked) return;
         if (DialogueLogController.Instance == null || !CanOpenOverlay) return;
         DialogueLogController.Instance.Open();
     }
@@ -802,6 +833,10 @@ public class DialogueSystem : MonoBehaviour
 
     void Start()
     {
+        // 씬이 막 뜬 직후에 들어오는 퀵버튼 클릭은 무시한다 (위 QuickButtonGraceSeconds 주석 참고).
+        // StyleDialogueBox()가 버튼을 만들기 전에 먼저 정해둬야, 버튼이 생기자마자 유예가 걸린다.
+        quickButtonsReadyAt = Time.unscaledTime + QuickButtonGraceSeconds;
+
         StyleDialogueBox();
         // 암전 판은 화면을 덮는 검은 막이지만 창이 아니다 (ModalStack 개발 중 경고에서 뺀다).
         if (fadeCanvasGroup != null)
@@ -1971,10 +2006,16 @@ public class DialogueSystem : MonoBehaviour
     // 빠른 진행 버튼 (AUTO / 스킵) - OnClick()에서 직접 연결하는 진입점
     // ---------------------------------------------------------------------------------
 
+    // 지금 퀵버튼 클릭을 무시해야 하는지. 씬이 시작되고 QuickButtonGraceSeconds가 지나지
+    // 않았으면 true다 (위 QuickButtonGraceSeconds 주석 참고).
+    private bool QuickButtonsLocked => Time.unscaledTime < quickButtonsReadyAt;
+
     // AUTO 버튼: 새 상태를 따로 안 만들고 SettingsManager의 자동 진행 값을 그대로 뒤집는다.
     // 설정창 체크박스와 항상 같은 값을 보게 되는 이유가 이것 - 둘 다 결국 이 한 메서드(그리고
     // SetAutoAdvance)를 거친다. 버튼 색 갱신과 스킵 해제는 OnSettingsChanged 이벤트를 통해
     // HandleSettingsChanged()가 알아서 처리한다.
+    // AUTO에는 씬 시작 유예(QuickButtonsLocked)를 걸지 않는다 - 타이틀의 시작하기 버튼과
+    // 자리가 겹치지 않아서 잘못 눌릴 일이 없다 (위 QuickButtonGraceSeconds 주석 참고).
     public void ToggleAuto()
     {
         if (SettingsManager.Instance == null) return;
@@ -1983,11 +2024,13 @@ public class DialogueSystem : MonoBehaviour
 
     public void ToggleSkipAlreadyRead()
     {
+        if (QuickButtonsLocked) return;
         SetSkipMode(skipMode == SkipMode.AlreadyRead ? SkipMode.None : SkipMode.AlreadyRead);
     }
 
     public void ToggleSkipForce()
     {
+        if (QuickButtonsLocked) return;
         SetSkipMode(skipMode == SkipMode.Force ? SkipMode.None : SkipMode.Force);
     }
 
